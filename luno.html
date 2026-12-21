@@ -78,7 +78,7 @@ return 'Sonstiges'}
 const unsure=x=>x.k==='Sonstiges'&&x.z==='Apple Pay'&&x.n&&kat(x)==='Sonstiges';
 const fmt=n=>n.toLocaleString('de-CH',{minimumFractionDigits:2,maximumFractionDigits:2});
 function zahl(v){const m=String(v||'').replace(/[’'\s]/g,'').match(/-?\d+(?:[.,]\d+)?/);return m?parseFloat(m[0].replace(',','.'))||0:0}
-function parse(t){return t.split(/\r?\n/).map(l=>l.split(';')).filter(c=>/^\d{4}-\d{2}-\d{2}/.test(c[0])).map(c=>({d:c[0].slice(0,10),a:zahl(c[1]),k:(c[2]||'').trim()||'Sonstiges',z:(c[3]||'').trim(),n:(c[4]||'').trim()}))}
+function parse(t){return t.split(/\r?\n/).map(l=>l.split(';')).filter(c=>/^\d{4}-\d{2}-\d{2}/.test(c[0])).map((c,i)=>({i,d:c[0].slice(0,10),a:zahl(c[1]),k:(c[2]||'').trim()||'Sonstiges',z:(c[3]||'').trim(),n:(c[4]||'').trim()}))}
 function h(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
 function render(){
 const [y,m]=month.split('-').map(Number);
@@ -110,8 +110,8 @@ CATS.filter(z=>z!=='Sonstiges').forEach(z=>{const o=h('option',null,z);o.value=z
 sel.onchange=()=>{if(!sel.value)return;userRules[k]=sel.value;st.set('rules',JSON.stringify(userRules));render()};
 c.append(t,sel);pend.append(c)})}
 const last=$('last');last.replaceChildren();
-r.slice().sort((a,b)=>b.d.localeCompare(a.d)).slice(0,8).forEach(x=>{const l=h('div','li');
-const p=h('span',null,x.d.slice(8,10)+'.'+x.d.slice(5,7)+'. '+(x.n||x.k));
+r.filter(x=>x.a!==0).sort((a,b)=>b.d.localeCompare(a.d)||b.i-a.i).slice(0,8).forEach(x=>{const l=h('div','li');
+const p=h('span',null,x.d.slice(8,10)+'.'+x.d.slice(5,7)+'. '+(x.n||kat(x)));
 l.append(p,h('strong',null,fmt(x.a)));last.append(l)});
 if(!r.length)last.append(h('div','mu','Keine Einträge'));
 const s=st.get('stand');if(s)$('stand').textContent='Stand: '+s;
