@@ -122,6 +122,8 @@ section:not([hidden]){animation:in .2s ease-out}
 <div class="card" id="cats"></div>
 <div class="row"><h2>Letzte Ausgaben</h2><button class="lnk" id="all">Alle &#8250;</button></div>
 <div class="card" id="last" role="button" tabindex="0" aria-label="Letzte Ausgaben, öffnet den Verlauf"></div>
+<div class="row"><h2>Letzte Einnahmen</h2><button class="lnk" id="allinc">Alle &#8250;</button></div>
+<div class="card" id="lastinc" role="button" tabindex="0" aria-label="Letzte Einnahmen, öffnet den Verlauf"></div>
 </section>
 <section id="v-hist" hidden>
 <div class="row"><button class="lnk" id="back">&#8249; Zurück</button><strong>Verlauf</strong><span style="width:72px"></span></div>
@@ -130,6 +132,7 @@ section:not([hidden]){animation:in .2s ease-out}
 <label for="fm">Monat<select id="fm"></select></label>
 <label for="fd">Tag<select id="fd"></select></label>
 </div>
+<label for="ft">Art<select id="ft"><option value="">Ausgaben und Einnahmen</option><option value="exp">Nur Ausgaben</option><option value="inc">Nur Einnahmen</option></select></label>
 <div class="mu" id="hsum"></div>
 <div class="card" id="hlist"></div>
 </section>
@@ -212,7 +215,7 @@ const CATS=['Essen','Transport','Freizeit','Einkaufen','Wohnen','Sonstiges'];
 const COL=['#2A66F0','#8EC5FF','#38D0E8','#8B7CF6','#F5B544','#FF7A90','#5B8DEF'];
 const RING=552.92;
 const RULES={Essen:['migros','migrolino','coop','coop pronto','denner','aldi','lidl','volg','spar','landi','avec','aperto','carrefour','prima','manor food','bio partner','bäckerei','konditorei','metzgerei','burger king','mcdonalds','mcdonald s','subway','starbucks','kebab','pizzeria','restaurant']};
-let rows=[],month=curM(),cm=curM(),hy='',hm='',hd='',view='home';
+let rows=[],month=curM(),cm=curM(),hy='',hm='',hd='',ht='',view='home';
 let userRules={};try{userRules=JSON.parse(st.get('rules')||'{}')}catch(e){}
 let lohn=null;try{const o=JSON.parse(st.get('lohn')||'null');if(o&&o.a>0&&o.day>=1&&o.day<=31&&/^\d{4}-\d{2}-\d{2}$/.test(o.from))lohn=o}catch(e){}
 let ALL=[];
@@ -350,7 +353,11 @@ sel.onchange=()=>{if(!sel.value)return;userRules[k]=sel.value;st.set('rules',JSO
 c.append(t,sel);pend.append(c)})}
 const last=$('last');last.replaceChildren();
 r.slice().sort(cmp).slice(0,3).forEach(x=>last.append(rowEl(x,false)));
-if(!r.length)last.append(h('div','mu','Keine Einträge'))}
+if(!r.length)last.append(h('div','mu','Keine Einträge'))
+const ri=ALL.filter(x=>x.d.startsWith(month)&&x.a!==0&&isInc(x));
+const li=$('lastinc');li.replaceChildren();
+ri.slice().sort(cmp).slice(0,3).forEach(x=>li.append(incEl(x,false)));
+if(!ri.length)li.append(h('div','mu','Keine Einnahmen in diesem Monat'))}
 function renderHist(){
 const all=ALL.filter(x=>x.a!==0);
 const ys=[...new Set(all.map(x=>x.d.slice(0,4)))].sort().reverse();
@@ -358,7 +365,8 @@ hy=fillSel($('fy'),[['','Alle']].concat(ys.map(y=>[y,y])),hy);
 hm=fillSel($('fm'),[['','Alle']].concat(MON.map((n,i)=>[pad(i+1),n])),hm);
 const dl=[['','Alle']];for(let d=1;d<=31;d++)dl.push([pad(d),String(d)]);
 hd=fillSel($('fd'),dl,hd);
-const f=all.filter(x=>(!hy||x.d.slice(0,4)===hy)&&(!hm||x.d.slice(5,7)===hm)&&(!hd||x.d.slice(8,10)===hd)).sort(cmp);
+$('ft').value=ht;
+const f=all.filter(x=>(!ht||(ht==='inc')===isInc(x))&&(!hy||x.d.slice(0,4)===hy)&&(!hm||x.d.slice(5,7)===hm)&&(!hd||x.d.slice(8,10)===hd)).sort(cmp);
 const sumA=f.reduce((t,x)=>isInc(x)?t:t+x.a,0),sumI=f.reduce((t,x)=>isInc(x)?t+x.a:t,0);
 $('hsum').textContent=f.length+(f.length===1?' Eintrag':' Einträge')+' · Ausgaben CHF '+fmt(sumA)+(sumI?' · Einnahmen CHF '+fmt(sumI):'');
 const box=$('hlist');box.replaceChildren();
@@ -471,9 +479,13 @@ $('f').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileRead
 rd.onload=()=>{st.set('csv',rd.result);st.set('stand',new Date().toLocaleString('de-CH',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}));rows=parse(rd.result);render()};
 rd.readAsText(f)};
 $('tot').onclick=()=>go('acc');
-$('all').onclick=()=>go('hist');
-$('last').onclick=()=>go('hist');
-$('last').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go('hist')}};
+$('all').onclick=()=>{ht='exp';go('hist')};
+$('allinc').onclick=()=>{ht='inc';go('hist')};
+$('lastinc').onclick=()=>{ht='inc';go('hist')};
+$('lastinc').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();ht='inc';go('hist')}};
+$('ft').onchange=()=>{ht=$('ft').value;renderHist()};
+$('last').onclick=()=>{ht='exp';go('hist')};
+$('last').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();ht='exp';go('hist')}};
 $('back').onclick=()=>go('home');
 $('fy').onchange=()=>{hy=$('fy').value;renderHist()};
 $('fm').onchange=()=>{hm=$('fm').value;renderHist()};
