@@ -83,7 +83,7 @@ function h(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=c
 function render(){
 const [y,m]=month.split('-').map(Number);
 $('mon').textContent=new Date(y,m-1,1).toLocaleString('de-CH',{month:'long',year:'numeric'});
-const r=rows.filter(x=>x.d.startsWith(month));
+const r=rows.filter(x=>x.d.startsWith(month)&&x.a!==0);
 const tot=r.reduce((s,x)=>s+x.a,0);
 $('tot').textContent='CHF '+fmt(tot);
 $('fill').style.width=Math.min(100,tot/budget*100)+'%';
