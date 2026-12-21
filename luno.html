@@ -29,6 +29,9 @@ h2{font-size:16px;margin:0}
 .li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--tr);font-size:14px}
 .li:first-child{border-top:0}
 .over{color:#B3261E}
+#pend{display:flex;flex-direction:column;gap:10px}#pend:empty{display:none}
+.pend{display:flex;flex-direction:column;gap:8px;border:1.5px solid var(--ac)}
+select{min-height:44px;border-radius:10px;border:1px solid var(--tr);background:var(--bg);color:var(--tx);font:16px system-ui,sans-serif;padding:0 10px}
 @media (prefers-color-scheme:dark){.over{color:#FF8A80}}
 </style>
 </head>
@@ -50,6 +53,7 @@ h2{font-size:16px;margin:0}
 <button class="btn" id="load">Datei laden</button>
 <input type="file" id="f" accept=".csv,.txt,text/csv,text/plain" hidden>
 </div>
+<div id="pend"></div>
 <h2>Nach Kategorie</h2>
 <div id="cats"></div>
 <h2>Letzte Ausgaben</h2>
@@ -61,9 +65,20 @@ const st={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k
 const now=new Date();
 let rows=[],month=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0'),budget=parseFloat(st.get('budget'))||2400;
 const COL=['#1F5F4A','#3E6FB0','#6B5B95','#C2562B','#8A6D1F','#2F7F8F','#9A4F6B'];
+const CATS=['Essen','Transport','Freizeit','Einkaufen','Wohnen','Sonstiges'];
+const RULES={Essen:['migros','migrolino','coop','coop pronto','denner','aldi','lidl','volg','spar','landi','avec','aperto','carrefour','prima','manor food','bio partner','bäckerei','konditorei','metzgerei','burger king','mcdonalds','mcdonald s','subway','starbucks','kebab','pizzeria','restaurant']};
+let userRules={};try{userRules=JSON.parse(st.get('rules')||'{}')}catch(e){}
+const norm=t=>' '+String(t||'').toLowerCase().replace(/[^a-zäöüéèàç0-9]+/g,' ').trim()+' ';
+function kat(x){
+if(x.k!=='Sonstiges')return x.k;
+const key=norm(x.n);
+if(userRules[key.trim()])return userRules[key.trim()];
+for(const c in RULES)if(RULES[c].some(w=>key.includes(' '+w+' ')))return c;
+return 'Sonstiges'}
+const unsure=x=>x.k==='Sonstiges'&&x.z==='Apple Pay'&&x.n&&kat(x)==='Sonstiges';
 const fmt=n=>n.toLocaleString('de-CH',{minimumFractionDigits:2,maximumFractionDigits:2});
 function zahl(v){const m=String(v||'').replace(/[’'\s]/g,'').match(/-?\d+(?:[.,]\d+)?/);return m?parseFloat(m[0].replace(',','.'))||0:0}
-function parse(t){return t.split(/\r?\n/).map(l=>l.split(';')).filter(c=>/^\d{4}-\d{2}-\d{2}/.test(c[0])).map(c=>({d:c[0].slice(0,10),a:zahl(c[1]),k:(c[2]||'').trim()||'Sonstiges',n:(c[4]||c[3]||'').trim()}))}
+function parse(t){return t.split(/\r?\n/).map(l=>l.split(';')).filter(c=>/^\d{4}-\d{2}-\d{2}/.test(c[0])).map(c=>({d:c[0].slice(0,10),a:zahl(c[1]),k:(c[2]||'').trim()||'Sonstiges',z:(c[3]||'').trim(),n:(c[4]||'').trim()}))}
 function h(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
 function render(){
 const [y,m]=month.split('-').map(Number);
@@ -75,7 +90,7 @@ $('fill').style.width=Math.min(100,tot/budget*100)+'%';
 const left=budget-tot;
 $('bud').textContent='Budget CHF '+fmt(budget)+(left>=0?', noch '+fmt(left)+' frei':', '+fmt(-left)+' darüber');
 $('bud').className='bud'+(left<0?' over':'');
-const by={};r.forEach(x=>by[x.k]=(by[x.k]||0)+x.a);
+const by={};r.forEach(x=>{const k=kat(x);by[k]=(by[k]||0)+x.a});
 const ks=Object.keys(by).sort((a,b)=>by[b]-by[a]);
 const cats=$('cats');cats.replaceChildren();
 if(!ks.length)cats.append(h('div','mu',rows.length?'In diesem Monat gibt es keine Ausgaben.':'Tippe auf «Datei laden» und wähle deine Ausgaben.csv.'));
@@ -83,6 +98,17 @@ ks.forEach((k,i)=>{const c=h('div','cat'),t=h('div','row'),b=h('div','bar s'),f=
 t.append(h('span',null,k),h('strong',null,fmt(by[k])));
 f.style.width=by[k]/by[ks[0]]*100+'%';f.style.background=COL[i%COL.length];
 b.append(f);c.append(t,b);cats.append(c)});
+const pend=$('pend');pend.replaceChildren();
+const seen={};r.filter(unsure).forEach(x=>{const k=norm(x.n).trim();const o=seen[k]||(seen[k]={n:x.n,a:0});o.a+=x.a});
+const pk=Object.keys(seen);
+if(pk.length){pend.append(h('h2',null,pk.length+' zu prüfen'),h('div','mu','Luno ist bei diesen Händlern nicht sicher. Wähle eine Kategorie, dann merkt es sich die Wahl.'));
+pk.forEach(k=>{const c=h('div','card pend'),t=h('div','row'),sel=document.createElement('select');
+t.append(h('strong',null,seen[k].n),h('span',null,fmt(seen[k].a)));
+sel.setAttribute('aria-label','Kategorie für '+seen[k].n);
+const o0=h('option',null,'Kategorie wählen …');o0.value='';sel.append(o0);
+CATS.filter(z=>z!=='Sonstiges').forEach(z=>{const o=h('option',null,z);o.value=z;sel.append(o)});
+sel.onchange=()=>{if(!sel.value)return;userRules[k]=sel.value;st.set('rules',JSON.stringify(userRules));render()};
+c.append(t,sel);pend.append(c)})}
 const last=$('last');last.replaceChildren();
 r.slice().sort((a,b)=>b.d.localeCompare(a.d)).slice(0,8).forEach(x=>{const l=h('div','li');
 const p=h('span',null,x.d.slice(8,10)+'.'+x.d.slice(5,7)+'. '+(x.n||x.k));
