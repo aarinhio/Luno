@@ -62,7 +62,8 @@ const now=new Date();
 let rows=[],month=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0'),budget=parseFloat(st.get('budget'))||2400;
 const COL=['#1F5F4A','#3E6FB0','#6B5B95','#C2562B','#8A6D1F','#2F7F8F','#9A4F6B'];
 const fmt=n=>n.toLocaleString('de-CH',{minimumFractionDigits:2,maximumFractionDigits:2});
-function parse(t){return t.split(/\r?\n/).map(l=>l.split(';')).filter(c=>/^\d{4}-\d{2}-\d{2}/.test(c[0])).map(c=>({d:c[0].slice(0,10),a:parseFloat((c[1]||'0').replace(',','.'))||0,k:(c[2]||'').trim()||'Sonstiges',n:(c[4]||c[3]||'').trim()}))}
+function zahl(v){const m=String(v||'').replace(/[’'\s]/g,'').match(/-?\d+(?:[.,]\d+)?/);return m?parseFloat(m[0].replace(',','.'))||0:0}
+function parse(t){return t.split(/\r?\n/).map(l=>l.split(';')).filter(c=>/^\d{4}-\d{2}-\d{2}/.test(c[0])).map(c=>({d:c[0].slice(0,10),a:zahl(c[1]),k:(c[2]||'').trim()||'Sonstiges',n:(c[4]||c[3]||'').trim()}))}
 function h(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
 function render(){
 const [y,m]=month.split('-').map(Number);
