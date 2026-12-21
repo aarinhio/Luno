@@ -293,6 +293,7 @@ function go(v){view=v;['home','hist','acc','chart','set'].forEach(n=>{$('v-'+n).
 const cur={home:'home',hist:'home',acc:'acc',chart:'acc',set:'set'}[v];
 document.querySelectorAll('nav button').forEach(b=>{if(b.dataset.v===cur)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
 if(v==='chart')renderChart();
+if(v==='hist')renderHist();
 window.scrollTo(0,0)}
 /* ---------- Anzeigen ---------- */
 function rowEl(x,full){
@@ -304,7 +305,7 @@ l.append(left,h('strong','r',fmt(x.a)));return l}
 function incEl(x,full){
 const l=h('div','li');
 const dat=x.d.slice(8,10)+'.'+x.d.slice(5,7)+'.'+(full?x.d.slice(0,4):'');
-l.append(h('div',null,dat+' Einnahme'+(x.n?' ('+x.n+')':'')),h('strong','r inc','+'+fmt(x.a)));return l}
+l.append(h('div',null,dat+' Einnahme'+(x.n&&x.n.toLowerCase()!=='einnahme'?' ('+x.n+')':'')),h('strong','r inc','+'+fmt(x.a)));return l}
 function fillSel(sel,opts,val){sel.replaceChildren();opts.forEach(o=>{const e=h('option',null,o[1]);e.value=o[0];sel.append(e)});sel.value=opts.some(o=>o[0]===val)?val:'';return sel.value}
 function renderHome(){
 $('mon').textContent=mName(month);
