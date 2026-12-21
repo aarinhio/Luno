@@ -137,11 +137,11 @@ section:not([hidden]){animation:in .2s ease-out}
 <h1 class="h1">Konten</h1>
 <div class="card hero2"><div class="k">Gesamtvermögen</div><button class="big2" id="net" aria-label="Gesamtvermögen, öffnet das Diagramm">CHF 0.00</button><div class="delta" id="ndelta" hidden></div></div>
 <div class="stack" id="accs"></div>
-<button class="lnk" id="manage" style="align-self:flex-start">Konten und Stände verwalten &#8250;</button>
+<button class="lnk" id="manage" style="align-self:flex-start">Konten verwalten &#8250;</button>
 </section>
 <section id="v-chart" hidden>
 <div class="row"><button class="lnk" id="cback">&#8249; Konten</button><strong>Geldentwicklung</strong><span style="width:72px"></span></div>
-<div class="card mu" id="c-empty">Trage in den Einstellungen die Stände deiner Konten ein, dann siehst du hier die Entwicklung.</div>
+<div class="card mu" id="c-empty">Trage in den Einstellungen den Startstand deiner Konten ein, dann siehst du hier die Entwicklung.</div>
 <div class="stack" id="c-body">
 <div class="card"><svg id="chart" viewBox="0 0 342 210" role="img" aria-label="Gesamtvermögen pro Monat"></svg></div>
 <div class="top"><button class="arr" id="cprev" aria-label="Vorheriger Monat">&#8249;</button><div class="mon" id="cmon"></div><button class="arr" id="cnext" aria-label="Nächster Monat">&#8250;</button></div>
@@ -446,9 +446,9 @@ accs.list.forEach(a=>{
 const c=h('div','card form');
 const nl=h('label');const ni=document.createElement('input');ni.value=a.n;nl.append('Name',ni);
 const b=bal(a,td());
-const info=h('div','mu',b===null?'Noch kein Stand eingetragen':'Aktuell CHF '+fmt(b)+(a.id===accs.main?' (nach Abzug der Ausgaben)':''));
-const sl=h('label');const si=document.createElement('input');si.setAttribute('inputmode','decimal');si.placeholder='Neuer Stand in CHF';sl.append('Neuer Stand in CHF',si);
-const dl=h('label');const di=document.createElement('input');di.type='date';di.value=td();dl.append('Stand gültig am',di);
+const info=h('div','mu',b===null?'Noch kein Stand eingetragen':'Aktuell CHF '+fmt(b)+(a.id===accs.main?' (verändert sich durch Ausgaben und Einnahmen)':' (Startstand)'));
+const sl=h('label');const si=document.createElement('input');si.setAttribute('inputmode','decimal');si.placeholder='Startstand in CHF';si.value=a.h.length?String(a.h[0].s):'';sl.append('Startstand in CHF',si);
+const dl=h('label');const di=document.createElement('input');di.type='date';di.value=a.h.length?a.h[0].d:td();dl.append('Startstand gültig am',di);
 const save=h('button','btn','Speichern');
 save.onclick=()=>{
 const name=ni.value.trim();if(!name){ni.focus();return}
@@ -456,17 +456,11 @@ const raw=si.value.trim();
 if(raw!==''){
 if(!/\d/.test(raw)){si.focus();return}
 if(!/^\d{4}-\d{2}-\d{2}$/.test(di.value)){di.focus();return}
-const v=zahl(raw),ex=a.h.find(p=>p.d===di.value);
-if(ex){ex.s=v;ex.e=dayNet(di.value)}else{a.h.push({d:di.value,s:v,e:dayNet(di.value)});a.h.sort((x,y)=>x.d.localeCompare(y.d))}}
+a.h=[{d:di.value,s:zahl(raw),e:dayNet(di.value)}]}
 a.n=name;saveAcc();render()};
 const del=h('button','lnk','Konto entfernen');
 del.onclick=()=>{if(confirm('Konto «'+a.n+'» entfernen?')){accs.list=accs.list.filter(x=>x!==a);if(accs.main===a.id)accs.main='';saveAcc();render()}};
 c.append(nl,info,sl,dl,save);
-if(a.h.length){c.append(h('div','mu s','Eingetragene Stände'));
-a.h.slice().reverse().forEach(p=>{const l=h('div','li');
-l.append(h('span',null,p.d.slice(8,10)+'.'+p.d.slice(5,7)+'.'+p.d.slice(0,4)+' · CHF '+fmt(p.s)));
-const rm=h('button','lnk','Entfernen');rm.onclick=()=>{a.h=a.h.filter(x=>x!==p);saveAcc();render()};
-l.append(rm);c.append(l)})}
 c.append(del);box.append(c)});
 $('la').value=lohn?String(lohn.a):'';$('ld').value=lohn?String(lohn.day):'25';$('lf').value=lohn?lohn.from:td();
 $('linfo').textContent=lohn?'Aktiv: CHF '+fmt(lohn.a)+' jeden Monat am '+lohn.day+'., ab '+lohn.from.slice(8,10)+'.'+lohn.from.slice(5,7)+'.'+lohn.from.slice(0,4)+'. Der Betrag wird als Einnahme auf das Konto für die Ausgaben gebucht.':'Kein Lohn eingetragen. Er wird jeden Monat am gewählten Tag automatisch als Einnahme auf das Konto für die Ausgaben gebucht, sobald der Tag erreicht ist.';
