@@ -95,7 +95,7 @@ nav svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;st
 <div class="card" id="csum"></div>
 <h2>Die einzelnen Konten</h2>
 <div class="card" id="clist"></div>
-<div class="mu s">Die Ausgaben stammen aus deiner Datei und werden vom Konto für die Ausgaben abgezogen. Wenn du einen Stand änderst und der Unterschied nicht von den Ausgaben kommt, zählt Luno ihn als Einnahme oder zusätzliche Ausgabe.</div>
+<div class="mu s">Ausgaben und Einnahmen aus deiner Datei und der Lohn gehören zum Konto für die Ausgaben. Wenn du einen Stand änderst und der Unterschied nicht daher kommt, zählt Luno ihn als Einnahme oder zusätzliche Ausgabe.</div>
 </div>
 </section>
 <section id="v-set" hidden>
@@ -118,6 +118,15 @@ nav svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;st
 <label for="ns">Stand in CHF (optional)<input id="ns" inputmode="decimal" placeholder="0.00"></label>
 <label for="nd">Stand gültig am<input id="nd" type="date"></label>
 <button class="btn" id="nadd">Konto hinzufügen</button>
+</div>
+<h2>Lohn</h2>
+<div class="card form">
+<div class="mu" id="linfo"></div>
+<label for="la">Betrag in CHF<input id="la" inputmode="decimal" placeholder="z. B. 4500"></label>
+<label for="ld">Jeden Monat am Tag<input id="ld" type="number" inputmode="numeric" min="1" max="31"></label>
+<label for="lf">Gilt ab<input id="lf" type="date"></label>
+<button class="btn" id="lsave">Lohn speichern</button>
+<button class="lnk" id="loff">Lohn entfernen</button>
 </div>
 <h2>Gelernte Händler</h2>
 <div class="card" id="rules"></div>
@@ -145,6 +154,8 @@ const COL=['#1F5F4A','#3E6FB0','#6B5B95','#C2562B','#8A6D1F','#2F7F8F','#9A4F6B'
 const RULES={Essen:['migros','migrolino','coop','coop pronto','denner','aldi','lidl','volg','spar','landi','avec','aperto','carrefour','prima','manor food','bio partner','bäckerei','konditorei','metzgerei','burger king','mcdonalds','mcdonald s','subway','starbucks','kebab','pizzeria','restaurant']};
 let rows=[],month=curM(),cm=curM(),hy='',hm='',hd='',view='home';
 let userRules={};try{userRules=JSON.parse(st.get('rules')||'{}')}catch(e){}
+let lohn=null;try{const o=JSON.parse(st.get('lohn')||'null');if(o&&o.a>0&&o.day>=1&&o.day<=31&&/^\d{4}-\d{2}-\d{2}$/.test(o.from))lohn=o}catch(e){}
+let ALL=[];
 const fmt=n=>n.toLocaleString('de-CH',{minimumFractionDigits:2,maximumFractionDigits:2});
 const fmt0=n=>n.toLocaleString('de-CH',{maximumFractionDigits:0});
 const fmtS=v=>(v>0?'+':v<0?'−':'')+fmt(Math.abs(v));
@@ -161,6 +172,16 @@ return 'Sonstiges'}
 const isTwint=x=>x.z.toLowerCase()==='twint';
 const unsure=x=>x.k==='Sonstiges'&&x.z.toLowerCase()==='apple pay'&&x.n&&kat(x)==='Sonstiges';
 const cmp=(a,b)=>b.d.localeCompare(a.d)||b.i-a.i;
+const isInc=x=>String(x.k).trim().toLowerCase()==='einnahme';
+function lohnRows(){
+if(!lohn)return[];
+const out=[];let idx=0;
+for(let m=lohn.from.slice(0,7);m<=curM();m=mAdd(m,1)){
+const [y,mo]=m.split('-').map(Number),dim=new Date(y,mo,0).getDate();
+const d=m+'-'+pad(Math.min(lohn.day,dim));
+if(d>=lohn.from&&d<=td())out.push({i:-1-idx++,d,a:lohn.a,k:'Einnahme',z:'Lohn',n:'Lohn'})}
+return out}
+const setAll=()=>{ALL=rows.concat(lohnRows())};
 function h(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
 /* ---------- Konten ---------- */
 const DEF=()=>({main:'zkb-privat',list:[
@@ -178,8 +199,8 @@ return o}}catch(e){}
 return DEF()}
 let accs=loadAcc();
 const saveAcc=()=>st.set('accounts2',JSON.stringify(accs));
-const Ele=x=>rows.reduce((s,r)=>r.d<=x?s+r.a:s,0);
-const monthE=ym=>rows.reduce((s,r)=>r.d.slice(0,7)===ym?s+r.a:s,0);
+const Ele=x=>ALL.reduce((s,r)=>r.d<=x?s+(isInc(r)?-r.a:r.a):s,0);
+const monthSum=(ym,inc)=>ALL.reduce((s,r)=>r.d.slice(0,7)===ym&&isInc(r)===inc?s+r.a:s,0);
 function bal(a,date){
 if(!a.h.length)return null;
 let snap=null;for(const p of a.h){if(p.d<=date)snap=p}
@@ -191,13 +212,13 @@ function totalAt(ym){let s=0;const d=dateFor(ym);accs.list.forEach(a=>{const b=b
 function accFig(a,ym){
 const end=bal(a,dateFor(ym));if(end===null)return null;
 const st0=bal(a,mEnd(mAdd(ym,-1)));
-const E=a.id===accs.main?monthE(ym):0;
-const other=rnd((end-(st0===null?end:st0))+E);
-return{end,ein:Math.max(0,other),aus:rnd(E+Math.max(0,-other))}}
+const main=a.id===accs.main,E=main?monthSum(ym,false):0,I=main?monthSum(ym,true):0;
+const other=rnd((end-(st0===null?end:st0))+E-I);
+return{end,ein:rnd(I+Math.max(0,other)),aus:rnd(E+Math.max(0,-other))}}
 function chartMonths(){
 const c=curM();let first=c;
 accs.list.forEach(a=>a.h.forEach(p=>{if(p.d.slice(0,7)<first)first=p.d.slice(0,7)}));
-rows.forEach(r=>{if(r.a!==0&&r.d.slice(0,7)<first)first=r.d.slice(0,7)});
+ALL.forEach(r=>{if(r.a!==0&&r.d.slice(0,7)<first)first=r.d.slice(0,7)});
 const lim=mAdd(c,-11);if(first<lim)first=lim;
 const prev=mAdd(c,-1);if(first>prev)first=prev;
 const out=[];for(let m=first;m<=c;m=mAdd(m,1))out.push(m);return out}
@@ -214,14 +235,19 @@ const dat=x.d.slice(8,10)+'.'+x.d.slice(5,7)+'.'+(full?x.d.slice(0,4):'');
 left.append(h('div',null,dat+' '+(isTwint(x)?'Twint ('+kat(x)+')':(x.n||kat(x)))));
 if(isTwint(x)&&x.n)left.append(h('div','mu s',x.n));
 l.append(left,h('strong',null,fmt(x.a)));return l}
+function incEl(x,full){
+const l=h('div','li');
+const dat=x.d.slice(8,10)+'.'+x.d.slice(5,7)+'.'+(full?x.d.slice(0,4):'');
+l.append(h('div',null,dat+' Einnahme'+(x.n?' ('+x.n+')':'')),h('strong',null,'+'+fmt(x.a)));return l}
 function fillSel(sel,opts,val){sel.replaceChildren();opts.forEach(o=>{const e=h('option',null,o[1]);e.value=o[0];sel.append(e)});sel.value=opts.some(o=>o[0]===val)?val:'';return sel.value}
 function renderHome(){
 $('mon').textContent=mName(month);
-const r=rows.filter(x=>x.d.startsWith(month)&&x.a!==0);
+const r=ALL.filter(x=>x.d.startsWith(month)&&x.a!==0&&!isInc(x));
 const tot=r.reduce((s,x)=>s+x.a,0);
 $('tot').textContent='CHF '+fmt(tot);
 const main=accs.list.find(a=>a.id===accs.main);
-const base=main?bal(main,mEnd(mAdd(month,-1))):null;
+const base0=main?bal(main,mEnd(mAdd(month,-1))):null;
+const base=base0===null?null:base0+monthSum(month,true);
 if(base===null){$('fill').style.width='0%';$('bud').className='mu';$('bud').textContent='Trage in den Einstellungen den Stand deines Kontos für die Ausgaben ein, dann erscheint hier das Budget.'}
 else{const left=base-tot;
 $('fill').style.width=(base>0?Math.min(100,Math.max(0,tot/base*100)):(tot>0?100:0))+'%';
@@ -251,17 +277,17 @@ const last=$('last');last.replaceChildren();
 r.slice().sort(cmp).slice(0,3).forEach(x=>last.append(rowEl(x,false)));
 if(!r.length)last.append(h('div','mu','Keine Einträge'))}
 function renderHist(){
-const all=rows.filter(x=>x.a!==0);
+const all=ALL.filter(x=>x.a!==0);
 const ys=[...new Set(all.map(x=>x.d.slice(0,4)))].sort().reverse();
 hy=fillSel($('fy'),[['','Alle']].concat(ys.map(y=>[y,y])),hy);
 hm=fillSel($('fm'),[['','Alle']].concat(MON.map((n,i)=>[pad(i+1),n])),hm);
 const dl=[['','Alle']];for(let d=1;d<=31;d++)dl.push([pad(d),String(d)]);
 hd=fillSel($('fd'),dl,hd);
 const f=all.filter(x=>(!hy||x.d.slice(0,4)===hy)&&(!hm||x.d.slice(5,7)===hm)&&(!hd||x.d.slice(8,10)===hd)).sort(cmp);
-const sum=f.reduce((s,x)=>s+x.a,0);
-$('hsum').textContent=f.length+(f.length===1?' Eintrag':' Einträge')+' · CHF '+fmt(sum);
+const sumA=f.reduce((t,x)=>isInc(x)?t:t+x.a,0),sumI=f.reduce((t,x)=>isInc(x)?t+x.a:t,0);
+$('hsum').textContent=f.length+(f.length===1?' Eintrag':' Einträge')+' · Ausgaben CHF '+fmt(sumA)+(sumI?' · Einnahmen CHF '+fmt(sumI):'');
 const box=$('hlist');box.replaceChildren();
-f.forEach(x=>box.append(rowEl(x,true)));
+f.forEach(x=>box.append(isInc(x)?incEl(x,true):rowEl(x,true)));
 if(!f.length)box.append(h('div','mu',all.length?'Keine Einträge für diese Auswahl.':'Noch keine Daten. Lade in den Einstellungen deine Datei.'))}
 function openChart(){cm=curM();go('chart')}
 function renderAcc(){
@@ -348,13 +374,16 @@ l.append(h('span',null,p.d.slice(8,10)+'.'+p.d.slice(5,7)+'.'+p.d.slice(0,4)+' �
 const rm=h('button','lnk','Entfernen');rm.onclick=()=>{a.h=a.h.filter(x=>x!==p);saveAcc();render()};
 l.append(rm);c.append(l)})}
 c.append(del);box.append(c)});
+$('la').value=lohn?String(lohn.a):'';$('ld').value=lohn?String(lohn.day):'25';$('lf').value=lohn?lohn.from:td();
+$('linfo').textContent=lohn?'Aktiv: CHF '+fmt(lohn.a)+' jeden Monat am '+lohn.day+'., ab '+lohn.from.slice(8,10)+'.'+lohn.from.slice(5,7)+'.'+lohn.from.slice(0,4)+'. Der Betrag wird als Einnahme auf das Konto für die Ausgaben gebucht.':'Kein Lohn eingetragen. Er wird jeden Monat am gewählten Tag automatisch als Einnahme auf das Konto für die Ausgaben gebucht, sobald der Tag erreicht ist.';
+$('loff').hidden=!lohn;
 const rl=$('rules');rl.replaceChildren();
 const ks=Object.keys(userRules);
 if(!ks.length)rl.append(h('div','mu','Noch keine gespeichert. Wenn du bei «zu prüfen» eine Kategorie wählst, erscheint der Händler hier.'));
 ks.forEach(k=>{const l=h('div','li'),b=h('button','lnk','Entfernen');
 b.onclick=()=>{delete userRules[k];st.set('rules',JSON.stringify(userRules));render()};
 l.append(h('div',null,k+' → '+userRules[k]),b);rl.append(l)})}
-function render(){renderHome();renderHist();renderAcc();renderChart();renderSet()}
+function render(){setAll();renderHome();renderHist();renderAcc();renderChart();renderSet()}
 /* ---------- Ereignisse ---------- */
 function shift(d){month=mAdd(month,d);render()}
 $('prev').onclick=()=>shift(-1);$('next').onclick=()=>shift(1);
@@ -375,6 +404,12 @@ $('manage').onclick=()=>go('set');
 $('cback').onclick=()=>go('acc');
 $('cprev').onclick=()=>{const ms=chartMonths(),i=ms.indexOf(cm);if(i>0){cm=ms[i-1];renderChart()}};
 $('cnext').onclick=()=>{const ms=chartMonths(),i=ms.indexOf(cm);if(i<ms.length-1){cm=ms[i+1];renderChart()}};
+$('lsave').onclick=()=>{
+const raw=$('la').value.trim();if(!/\d/.test(raw)||zahl(raw)<=0){$('la').focus();return}
+const day=parseInt($('ld').value,10);if(!(day>=1&&day<=31)){$('ld').focus();return}
+if(!/^\d{4}-\d{2}-\d{2}$/.test($('lf').value)){$('lf').focus();return}
+lohn={a:zahl(raw),day,from:$('lf').value};st.set('lohn',JSON.stringify(lohn));render()};
+$('loff').onclick=()=>{if(confirm('Lohn entfernen?')){lohn=null;st.set('lohn','null');render()}};
 $('mainsel').onchange=()=>{accs.main=$('mainsel').value;saveAcc();render()};
 $('nadd').onclick=()=>{
 const name=$('nn').value.trim();if(!name){$('nn').focus();return}
