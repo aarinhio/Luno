@@ -255,7 +255,7 @@ function loadAcc(){
 try{const o=JSON.parse(st.get('accounts2')||'null');
 if(o&&Array.isArray(o.list)){
 o.list=o.list.filter(a=>a&&typeof a.id==='string'&&typeof a.n==='string').map(a=>({id:a.id,n:a.n,
-h:(Array.isArray(a.h)?a.h:[]).filter(p=>p&&/^\d{4}-\d{2}-\d{2}$/.test(p.d)&&typeof p.s==='number'&&isFinite(p.s)).sort((x,y)=>x.d.localeCompare(y.d))}));
+h:(Array.isArray(a.h)?a.h:[]).filter(p=>p&&/^\d{4}-\d{2}-\d{2}$/.test(p.d)&&typeof p.s==='number'&&isFinite(p.s)).map(p=>({d:p.d,s:p.s,e:(typeof p.e==='number'&&isFinite(p.e))?p.e:undefined})).sort((x,y)=>x.d.localeCompare(y.d))}));
 if(typeof o.main!=='string'||!o.list.some(a=>a.id===o.main))o.main='';
 return o}}catch(e){}
 return DEF()}
@@ -263,11 +263,12 @@ let accs=loadAcc();
 const saveAcc=()=>st.set('accounts2',JSON.stringify(accs));
 const Ele=x=>ALL.reduce((s,r)=>r.d<=x?s+(isInc(r)?-r.a:r.a):s,0);
 const monthSum=(ym,inc)=>ALL.reduce((s,r)=>r.d.slice(0,7)===ym&&isInc(r)===inc?s+r.a:s,0);
+const dayNet=d=>ALL.reduce((t,r)=>r.d===d?t+(isInc(r)?-r.a:r.a):t,0);
 function bal(a,date){
 if(!a.h.length)return null;
 let snap=null;for(const p of a.h){if(p.d<=date)snap=p}
 if(!snap)snap=a.h[0];
-if(a.id===accs.main)return snap.s-Ele(date)+Ele(snap.d);
+if(a.id===accs.main)return snap.s-(Ele(date)-Ele(snap.d))-(dayNet(snap.d)-(typeof snap.e==='number'?snap.e:0));
 return snap.s}
 const dateFor=ym=>ym>=curM()?td():mEnd(ym);
 function totalAt(ym){let s=0;const d=dateFor(ym);accs.list.forEach(a=>{const b=bal(a,d);if(b!==null)s+=b});return s}
@@ -456,7 +457,7 @@ if(raw!==''){
 if(!/\d/.test(raw)){si.focus();return}
 if(!/^\d{4}-\d{2}-\d{2}$/.test(di.value)){di.focus();return}
 const v=zahl(raw),ex=a.h.find(p=>p.d===di.value);
-if(ex)ex.s=v;else{a.h.push({d:di.value,s:v});a.h.sort((x,y)=>x.d.localeCompare(y.d))}}
+if(ex){ex.s=v;ex.e=dayNet(di.value)}else{a.h.push({d:di.value,s:v,e:dayNet(di.value)});a.h.sort((x,y)=>x.d.localeCompare(y.d))}}
 a.n=name;saveAcc();render()};
 const del=h('button','lnk','Konto entfernen');
 del.onclick=()=>{if(confirm('Konto «'+a.n+'» entfernen?')){accs.list=accs.list.filter(x=>x!==a);if(accs.main===a.id)accs.main='';saveAcc();render()}};
@@ -510,7 +511,7 @@ const raw=$('ns').value.trim(),a={id:'a'+Date.now().toString(36)+Math.floor(Math
 if(raw!==''){
 if(!/\d/.test(raw)){$('ns').focus();return}
 if(!/^\d{4}-\d{2}-\d{2}$/.test($('nd').value)){$('nd').focus();return}
-a.h.push({d:$('nd').value,s:zahl(raw)})}
+a.h.push({d:$('nd').value,s:zahl(raw),e:dayNet($('nd').value)})}
 accs.list.push(a);saveAcc();$('nn').value='';$('ns').value='';render()};
 document.querySelectorAll('nav button').forEach(b=>{b.onclick=()=>go(b.dataset.v)});
 $('nd').value=td();
