@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Luno">
 <title>Luno</title>
@@ -10,6 +10,10 @@
 :root{--bg:#F4F2EC;--card:#fff;--tx:#1B1C1A;--mu:#5A5C57;--ac:#1F5F4A;--tr:#E2DFD5;--on:#fff;color-scheme:light}
 @media (prefers-color-scheme:dark){:root{--bg:#161715;--card:#222320;--tx:#F1F0EA;--mu:#A9AAA3;--ac:#5FBF9F;--tr:#3A3B37;--on:#10201A;color-scheme:dark}}
 *{box-sizing:border-box}
+html,body{touch-action:pan-x pan-y}
+button,input,select,nav{touch-action:manipulation}
+html,body,button,input,select,nav{-webkit-tap-highlight-color:transparent}
+body{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 -apple-system,system-ui,sans-serif}
 main{max-width:480px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 24px) 24px calc(env(safe-area-inset-bottom,0px) + 104px)}
 section{display:flex;flex-direction:column;gap:20px}
