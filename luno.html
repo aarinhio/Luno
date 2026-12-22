@@ -811,11 +811,14 @@ const rnd16=n=>crypto.getRandomValues(new Uint8Array(n));
 async function verify(){
 const id=st.get('lock');
 await navigator.credentials.get({publicKey:{challenge:rnd16(32),allowCredentials:[{type:'public-key',id:unb64(id)}],userVerification:'required',timeout:60000}})}
-async function unlockNow(){
-$('lockmsg').textContent='Gesperrt';
+let unlocking=false;
+async function unlockNow(auto){
+if(unlocking)return;unlocking=true;
+$('lockmsg').textContent='Face ID wird geprüft …';
 try{await verify();document.documentElement.className=''}
-catch(e){$('lockmsg').textContent='Das hat nicht geklappt. Tippe auf «Mit Face ID entsperren», um es nochmals zu versuchen.'}}
-$('unlock').onclick=unlockNow;
+catch(e){$('lockmsg').textContent=auto===true?'Tippe auf den Bildschirm, um mit Face ID zu entsperren.':'Das hat nicht geklappt. Tippe auf den Bildschirm, um es nochmals zu versuchen.'}
+unlocking=false}
+$('lock').onclick=()=>unlockNow(false);
 $('lkbtn').onclick=async()=>{
 const err=m=>{$('lkerr').textContent=m};err('');
 try{
@@ -877,7 +880,7 @@ accsEl.addEventListener('click',e=>{if(Date.now()<swallow){e.stopPropagation();e
 document.querySelectorAll('nav button').forEach(b=>{b.onclick=()=>go(b.dataset.v)});
 const saved=st.get('csv');if(saved)rows=parse(saved);
 render();go('home');
-if(document.documentElement.className==='locked')unlockNow();
+if(document.documentElement.className==='locked')unlockNow(true);
 </script>
 </body>
 </html>
