@@ -352,7 +352,7 @@ const tt='CHF '+fmt(tot);$('tot').textContent=tt;
 $('tot').style.fontSize=tt.length<=9?'34px':tt.length<=11?'30px':tt.length<=13?'25px':'21px';
 const base0=main?bal(main,mEnd(mAdd(month,-1))):null;
 const inc=monthSum(month,true);
-const base=base0===null?null:(base0>0?base0:base0+inc);
+const base=base0===null?null:base0+inc;
 let pct=0,over=false,left=0;
 if(base===null){$('of').textContent='Kein Budget';$('bud').hidden=false}
 else{left=base-tot;pct=base>0?Math.min(1,Math.max(0,tot/base)):(tot>0?1:0);over=left<0;
