@@ -107,6 +107,11 @@ nav svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.8;st
 .accrow.tgt{border-color:var(--ac2);background:var(--s2);box-shadow:0 0 0 3px rgba(42,102,240,.55)}
 #sheet{position:fixed;inset:0;z-index:30;display:flex;align-items:flex-end;justify-content:center}
 #sheet .bg{position:absolute;inset:0;background:rgba(2,6,16,.66)}
+#msheet{position:fixed;inset:0;z-index:30;display:flex;align-items:flex-end;justify-content:center}
+#msheet .bg{position:absolute;inset:0;background:rgba(2,6,16,.66)}
+#msheet .panel{position:relative;width:100%;max-width:480px;max-height:88vh;background:var(--s1);border:1px solid var(--ln2);border-radius:28px 28px 0 0;padding:20px 20px calc(env(safe-area-inset-bottom,0px) + 20px);display:flex;flex-direction:column;gap:14px}
+.mbody{overflow-y:auto;display:flex;flex-direction:column;gap:14px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.mbody .card{background:var(--bg)}
 #sheet .panel{position:relative;width:100%;max-width:480px;background:var(--s1);border:1px solid var(--ln2);border-radius:28px 28px 0 0;padding:20px 20px calc(env(safe-area-inset-bottom,0px) + 20px);display:flex;flex-direction:column;gap:14px}
 .err{color:var(--warn);font-size:14px;min-height:0}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 100px);z-index:40;background:var(--ac);color:#fff;font-weight:600;font-size:14px;padding:10px 16px;border-radius:14px;max-width:90vw;text-align:center}
@@ -163,7 +168,6 @@ section:not([hidden]){animation:in .2s ease-out}
 <div class="card hero2"><div class="k">Gesamtvermögen</div><button class="big2" id="net" aria-label="Gesamtvermögen, öffnet das Diagramm">CHF 0.00</button><div class="delta" id="ndelta" hidden></div></div>
 <div class="stack" id="accs"></div>
 <div class="mu s" id="draghint">Zum Verschieben: Halte ein Konto gedrückt und ziehe es auf das Konto, das das Geld erhalten soll.</div>
-<div id="tlist"></div>
 <button class="lnk" id="manage" style="align-self:flex-start">Konten verwalten &#8250;</button>
 </section>
 <section id="v-chart" hidden>
@@ -194,17 +198,6 @@ section:not([hidden]){animation:in .2s ease-out}
 <button class="btn" id="load">Datei laden</button>
 <input type="file" id="f" accept=".csv,.txt,text/csv,text/plain" hidden>
 </div>
-<h2>Konten</h2>
-<div class="card">
-<label for="mainsel">Konto für die Ausgaben<select id="mainsel"></select></label>
-<div class="mu s" style="margin-top:8px">Von diesem Konto werden die Ausgaben abgezogen. Sein Stand zu Monatsbeginn ist dein Budget.</div>
-</div>
-<div class="stack" id="accset"></div>
-<h2>Neues Konto</h2>
-<div class="card form">
-<label for="nn">Name<input id="nn" placeholder="z. B. Sparkonto"></label>
-<button class="btn" id="nadd">Konto hinzufügen</button>
-</div>
 <h2>Lohn</h2>
 <div class="card form">
 <div class="mu" id="linfo"></div>
@@ -218,6 +211,25 @@ section:not([hidden]){animation:in .2s ease-out}
 <div class="card" id="rules"></div>
 </section>
 </main>
+<div id="msheet" hidden role="dialog" aria-modal="true" aria-label="Konten verwalten">
+<div class="bg" id="mbg"></div>
+<div class="panel mpanel">
+<div class="row"><h2 style="font-size:20px">Konten verwalten</h2><button class="lnk" id="mclose">Fertig</button></div>
+<div class="mbody">
+<h2>Konto für die Ausgaben</h2>
+<div class="card">
+<label for="mainsel">Konto<select id="mainsel"></select></label>
+<div class="mu s" style="margin-top:8px">Von diesem Konto werden die Ausgaben abgezogen. Sein Stand zu Monatsbeginn ist dein Budget.</div>
+</div>
+<h2>Deine Konten</h2>
+<div class="stack" id="accset"></div>
+<h2>Neues Konto</h2>
+<div class="card form">
+<label for="nn">Name<input id="nn" placeholder="z. B. Sparkonto"></label>
+<button class="btn" id="nadd">Konto hinzufügen</button>
+</div>
+</div>
+</div></div>
 <svg id="dragsvg" hidden aria-hidden="true"><line id="dline" stroke="#8EC5FF" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 9"/><circle id="dend" r="10" fill="#2A66F0" stroke="#CFE8FF" stroke-width="3"/><circle id="dstart" r="7" fill="#CFE8FF"/></svg>
 <div id="sheet" hidden role="dialog" aria-modal="true" aria-label="Geld verschieben">
 <div class="bg" id="tbg"></div>
@@ -465,15 +477,7 @@ else{const bt=h('button','amt','CHF '+fmt(b));bt.setAttribute('aria-label',a.n+'
 c.append(top);
 if(b!==null&&b>0&&pos>0){const bar=h('div','bar'),i=h('i');i.style.width=Math.max(2,b/pos*100)+'%';bar.append(i);bar.setAttribute('aria-hidden','true');c.append(bar)}
 box.append(c)});
-const tl=$('tlist');tl.replaceChildren();
-const nameOf=id=>{const a=accs.list.find(x=>x.id===id);return a?a.n:'?'};
-const recent=transfers.slice().sort((x,y)=>y.d.localeCompare(x.d)||(y.id<x.id?-1:1)).slice(0,5);
-$('draghint').hidden=accs.list.length<2;
-if(recent.length){tl.append(h('h2',null,'Letzte Verschiebungen'));const card=h('div','card');
-recent.forEach(t=>{const l=h('div','li'),left=h('div');
-left.append(h('div',null,t.d.slice(8,10)+'.'+t.d.slice(5,7)+'. CHF '+fmt(t.a)),h('div','mu s',nameOf(t.f)+' → '+nameOf(t.t)));
-const rm=h('button','lnk','Rückgängig');rm.onclick=()=>{transfers=transfers.filter(x=>x.id!==t.id);saveT();render()};
-l.append(left,rm);card.append(l)});tl.append(card)}}
+$('draghint').hidden=accs.list.length<2}
 const S=(tag,at)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const k in at)e.setAttribute(k,at[k]);return e};
 function renderChart(){
 const has=accs.list.some(a=>a.h.length);
@@ -567,7 +571,10 @@ $('fy').onchange=()=>{hy=$('fy').value;renderHist()};
 $('fm').onchange=()=>{hm=$('fm').value;renderHist()};
 $('fd').onchange=()=>{hd=$('fd').value;renderHist()};
 $('net').onclick=openChart;
-$('manage').onclick=()=>go('set');
+function openM(){$('msheet').hidden=false}
+function closeM(){$('msheet').hidden=true}
+$('manage').onclick=openM;$('mclose').onclick=closeM;$('mbg').onclick=closeM;
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('msheet').hidden)closeM()});
 $('cback').onclick=()=>go('acc');
 $('cprev').onclick=()=>{const ms=chartMonths(),i=ms.indexOf(cm);if(i>0){cm=ms[i-1];renderChart()}};
 $('cnext').onclick=()=>{const ms=chartMonths(),i=ms.indexOf(cm);if(i<ms.length-1){cm=ms[i+1];renderChart()}};
