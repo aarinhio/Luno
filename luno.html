@@ -55,7 +55,14 @@ button:disabled{opacity:.3;cursor:default}
 .chip{background:rgba(142,197,255,.07);border:1px solid var(--ln);border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:2px;min-width:0}
 .chip strong{font-size:18px;letter-spacing:-.015em;white-space:nowrap}
 .over{color:var(--warn)}
-.inc{color:var(--ac2)}
+.inc{color:#5EDDA8}
+.out{color:#FF8FA3}
+.tx{display:flex;align-items:center;gap:12px}
+.tx .ic{flex:none;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;line-height:1}
+.tx .ic.inc{background:rgba(94,221,168,.16)}
+.tx .ic.out{background:rgba(255,143,163,.16)}
+.tx .tt{flex:1;min-width:0}
+.tx .tt>div:first-child{overflow:hidden;text-overflow:ellipsis}
 .cat{display:flex;flex-direction:column;gap:8px}
 .cat .row{font-size:15px}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:10px}
@@ -138,19 +145,17 @@ section:not([hidden]){animation:in .2s ease-out}
 <div id="pend"></div>
 <h2>Kategorie</h2>
 <div class="card" id="cats"></div>
-<div class="row"><h2>Ausgaben</h2><button class="lnk" id="all">Alle &#8250;</button></div>
-<div class="card" id="last" role="button" tabindex="0" aria-label="Letzte Ausgaben, öffnet den Verlauf"></div>
-<div class="row"><h2>Einnahmen</h2><button class="lnk" id="allinc">Alle &#8250;</button></div>
-<div class="card" id="lastinc" role="button" tabindex="0" aria-label="Letzte Einnahmen, öffnet den Verlauf"></div>
+<div class="row"><h2>Transaktionen</h2><button class="lnk" id="all">Alle &#8250;</button></div>
+<div class="card" id="last" role="button" tabindex="0" aria-label="Letzte Transaktionen, öffnet den Verlauf"></div>
 </section>
 <section id="v-hist" hidden>
-<div class="row"><button class="lnk" id="back">&#8249; Zurück</button><strong>Verlauf</strong><span style="width:72px"></span></div>
+<div class="row"><button class="lnk" id="back">&#8249; Zurück</button><strong>Transaktionen</strong><span style="width:72px"></span></div>
 <div class="filters">
 <label for="fy">Jahr<select id="fy"></select></label>
 <label for="fm">Monat<select id="fm"></select></label>
 <label for="fd">Tag<select id="fd"></select></label>
 </div>
-<label for="ft">Art<select id="ft"><option value="">Ausgaben und Einnahmen</option><option value="exp">Nur Ausgaben</option><option value="inc">Nur Einnahmen</option></select></label>
+<label for="ft">Art<select id="ft"><option value="">Alle Transaktionen</option><option value="exp">Nur Ausgaben</option><option value="inc">Nur Einnahmen</option></select></label>
 <div class="mu" id="hsum"></div>
 <div class="card" id="hlist"></div>
 </section>
@@ -339,6 +344,16 @@ const dat=x.d.slice(8,10)+'.'+x.d.slice(5,7)+'.'+(full?x.d.slice(0,4):'');
 left.append(h('div',null,dat+' '+(isTwint(x)?'Twint ('+kat(x)+')':(x.n||kat(x)))));
 if(isTwint(x)&&x.n)left.append(h('div','mu s',x.n));
 l.append(left,h('strong','r',fmt(x.a)));return l}
+function txEl(x,full){
+const inc=isInc(x),l=h('div','li tx'),left=h('div','tt');
+const dat=x.d.slice(8,10)+'.'+x.d.slice(5,7)+'.'+(full?x.d.slice(0,4):'');
+const ic=h('div','ic '+(inc?'inc':'out'),inc?'+':'−');ic.setAttribute('aria-hidden','true');
+let name;
+if(inc)name='Einnahme'+(x.n&&x.n.toLowerCase()!=='einnahme'?' ('+x.n+')':'');
+else name=isTwint(x)?'Twint ('+kat(x)+')':(x.n||kat(x));
+left.append(h('div',null,name),h('div','mu s',dat+(!inc&&isTwint(x)&&x.n?' · '+x.n:'')));
+const am=h('strong','r '+(inc?'inc':'out'),(inc?'+':'−')+fmt(x.a));
+l.append(ic,left,am);return l}
 function incEl(x,full){
 const l=h('div','li');
 const dat=x.d.slice(8,10)+'.'+x.d.slice(5,7)+'.'+(full?x.d.slice(0,4):'');
@@ -397,12 +412,9 @@ CATS.filter(z=>z!=='Sonstiges').forEach(z=>{const o=h('option',null,z);o.value=z
 sel.onchange=()=>{if(!sel.value)return;userRules[k]=sel.value;st.set('rules',JSON.stringify(userRules));render()};
 c.append(t,sel);pend.append(c)})}
 const last=$('last');last.replaceChildren();
-r.slice().sort(cmp).slice(0,3).forEach(x=>last.append(rowEl(x,false)));
-if(!r.length)last.append(h('div','mu','Keine Einträge'))
-const ri=ALL.filter(x=>x.d.startsWith(month)&&x.a!==0&&isInc(x));
-const li=$('lastinc');li.replaceChildren();
-ri.slice().sort(cmp).slice(0,3).forEach(x=>li.append(incEl(x,false)));
-if(!ri.length)li.append(h('div','mu','Keine Einnahmen in diesem Monat'))}
+const rt=ALL.filter(x=>x.d.startsWith(month)&&x.a!==0).sort(cmp);
+rt.slice(0,5).forEach(x=>last.append(txEl(x,false)));
+if(!rt.length)last.append(h('div','mu','Noch keine Transaktionen in diesem Monat'))}
 function renderHist(){
 const all=ALL.filter(x=>x.a!==0);
 const ys=[...new Set(all.map(x=>x.d.slice(0,4)))].sort().reverse();
@@ -415,7 +427,7 @@ const f=all.filter(x=>(!ht||(ht==='inc')===isInc(x))&&(!hy||x.d.slice(0,4)===hy)
 const sumA=f.reduce((t,x)=>isInc(x)?t:t+x.a,0),sumI=f.reduce((t,x)=>isInc(x)?t+x.a:t,0);
 $('hsum').textContent=f.length+(f.length===1?' Eintrag':' Einträge')+' · Ausgaben CHF '+fmt(sumA)+(sumI?' · Einnahmen CHF '+fmt(sumI):'');
 const box=$('hlist');box.replaceChildren();
-f.forEach(x=>box.append(isInc(x)?incEl(x,true):rowEl(x,true)));
+f.forEach(x=>box.append(txEl(x,true)));
 if(!f.length)box.append(h('div','mu',all.length?'Keine Einträge für diese Auswahl.':'Noch keine Daten. Lade in den Einstellungen deine Datei.'))}
 function openChart(){cm=curM();go('chart')}
 function renderAcc(){
@@ -531,13 +543,10 @@ $('f').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileRead
 rd.onload=()=>{st.set('csv',rd.result);st.set('stand',new Date().toLocaleString('de-CH',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}));rows=parse(rd.result);render()};
 rd.readAsText(f)};
 $('tot').onclick=()=>go('acc');
-$('all').onclick=()=>{ht='exp';go('hist')};
-$('allinc').onclick=()=>{ht='inc';go('hist')};
-$('lastinc').onclick=()=>{ht='inc';go('hist')};
-$('lastinc').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();ht='inc';go('hist')}};
+$('all').onclick=()=>{ht='';go('hist')};
 $('ft').onchange=()=>{ht=$('ft').value;renderHist()};
-$('last').onclick=()=>{ht='exp';go('hist')};
-$('last').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();ht='exp';go('hist')}};
+$('last').onclick=()=>{ht='';go('hist')};
+$('last').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();ht='';go('hist')}};
 $('back').onclick=()=>go('home');
 $('fy').onchange=()=>{hy=$('fy').value;renderHist()};
 $('fm').onchange=()=>{hm=$('fm').value;renderHist()};
