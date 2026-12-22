@@ -123,6 +123,11 @@ nav svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.8;st
 #amenu .pop button:active{background:var(--soft)}
 #amenu .pop button.w{color:var(--warn)}
 .onlyprint{display:none}
+#lock{display:none;position:fixed;inset:0;z-index:100;background:var(--bg);flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center}
+.locked #lock{display:flex}
+.locked main,.locked nav{visibility:hidden}
+#lock svg{width:64px;height:64px;fill:none;stroke:var(--ac2);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#lock .btn{min-width:220px;min-height:52px}
 @media print{
 :root{--bg:#fff;--s1:#fff;--s2:#fff;--tx:#000;--mu:#444;--ln:#ccc;--ln2:#bbb;--ac2:#1a4fd0;--ac3:#000;--soft:#eee;--warn:#b3411a}
 html,body{background:#fff!important;color:#000!important}
@@ -145,8 +150,10 @@ section:not([hidden]){animation:in .2s ease-out}
 .arc{transition:stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1)}
 }
 </style>
+<script>try{if(localStorage.getItem('lock'))document.documentElement.className='locked'}catch(e){}</script>
 </head>
 <body>
+<div id="lock" role="dialog" aria-modal="true" aria-label="Luno ist gesperrt"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><h1 class="h1">Luno</h1><div class="mu" id="lockmsg">Gesperrt</div><button class="btn" id="unlock">Mit Face ID entsperren</button></div>
 <main>
 <section id="v-home">
 <h1 class="h1 title">Luno</h1>
@@ -246,6 +253,8 @@ section:not([hidden]){animation:in .2s ease-out}
 <button class="btn" id="load">Datei laden</button>
 <input type="file" id="f" accept=".csv,.txt,text/csv,text/plain" hidden>
 </div>
+<h2>Sicherheit</h2>
+<div class="card form"><div class="mu" id="lkinfo"></div><button class="btn" id="lkbtn">Face ID aktivieren</button><div class="err" id="lkerr" role="alert"></div></div>
 <h2>Gelernte Händler</h2>
 <div class="card" id="rules"></div>
 </section>
@@ -618,6 +627,9 @@ right.append(e1,h('div',null,'Ausgaben '+fmtS(-f.aus)));
 l.append(left,right);list.append(l)});
 if(!figs.length)list.append(h('div','mu','Keine Konten mit Stand.'))}
 function renderSet(){
+const lk=!!st.get('lock'),can=!!(window.PublicKeyCredential&&navigator.credentials);
+$('lkinfo').textContent=lk?'Luno ist gesperrt, sobald du die App öffnest. Zum Entsperren brauchst du Face ID.':(can?'Beim Öffnen von Luno wird Face ID verlangt. Das schützt vor neugierigen Blicken.':'Dieses Gerät oder dieser Browser unterstützt die Sperre nicht.');
+$('lkbtn').textContent=lk?'Sperre ausschalten':'Face ID aktivieren';$('lkbtn').hidden=!lk&&!can;
 const s=st.get('stand');$('stand').textContent=s?'Stand: '+s:'Noch keine Datei geladen';
 const ms=$('mainsel');ms.replaceChildren();
 const o0=h('option',null,'Keines');o0.value='';ms.append(o0);
@@ -792,6 +804,25 @@ $('aprint').onclick=()=>{try{window.print()}catch(e){}};
 $('ay').onchange=()=>{ay=$('ay').value;renderAtx()};$('am').onchange=()=>{am=$('am').value;renderAtx()};
 $('ad').onchange=()=>{ad=$('ad').value;renderAtx()};$('at').onchange=()=>{at=$('at').value;renderAtx()};
 $('m-del').onclick=()=>{closeMenu();const a=accById(detId);if(a)removeAcc(a)};
+/* ---------- Sperre ---------- */
+const b64=u=>btoa(String.fromCharCode(...new Uint8Array(u))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const unb64=t=>Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+const rnd16=n=>crypto.getRandomValues(new Uint8Array(n));
+async function verify(){
+const id=st.get('lock');
+await navigator.credentials.get({publicKey:{challenge:rnd16(32),allowCredentials:[{type:'public-key',id:unb64(id)}],userVerification:'required',timeout:60000}})}
+async function unlockNow(){
+$('lockmsg').textContent='Gesperrt';
+try{await verify();document.documentElement.className=''}
+catch(e){$('lockmsg').textContent='Das hat nicht geklappt. Tippe auf «Mit Face ID entsperren», um es nochmals zu versuchen.'}}
+$('unlock').onclick=unlockNow;
+$('lkbtn').onclick=async()=>{
+const err=m=>{$('lkerr').textContent=m};err('');
+try{
+if(st.get('lock')){await verify();st.set('lock','');renderSet();toast('Sperre ausgeschaltet');return}
+const cred=await navigator.credentials.create({publicKey:{challenge:rnd16(32),rp:{name:'Luno'},user:{id:rnd16(16),name:'luno',displayName:'Luno'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'preferred'},timeout:60000}});
+st.set('lock',b64(cred.rawId));renderSet();toast('Sperre eingeschaltet')}
+catch(e){err('Das hat nicht geklappt. Prüfe, ob Face ID auf deinem iPhone eingerichtet ist, und versuche es nochmals.')}};
 /* ---------- Geld verschieben ---------- */
 function toast(msg){const t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(toast.k);toast.k=setTimeout(()=>{t.hidden=true},3200)}
 function openSheet(f,t){
@@ -846,6 +877,7 @@ accsEl.addEventListener('click',e=>{if(Date.now()<swallow){e.stopPropagation();e
 document.querySelectorAll('nav button').forEach(b=>{b.onclick=()=>go(b.dataset.v)});
 const saved=st.get('csv');if(saved)rows=parse(saved);
 render();go('home');
+if(document.documentElement.className==='locked')unlockNow();
 </script>
 </body>
 </html>
