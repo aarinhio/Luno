@@ -40,6 +40,7 @@ button:disabled{opacity:.3;cursor:default}
 .col{flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;min-width:0}
 .col .v{font-size:12px;font-weight:600;white-space:nowrap}
 .col .b{width:100%;max-width:56px;border-radius:10px 10px 4px 4px;min-height:6px}
+.col .pic{height:30px;display:flex;align-items:center;justify-content:center}
 .col .n{font-size:12px;color:var(--mu);writing-mode:vertical-rl;height:74px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1}
 .mon{font-size:17px;font-weight:700;letter-spacing:-.01em}
 .arr{width:44px;height:44px;padding:0;border-radius:50%;border:1px solid var(--ln2);background:var(--s1);color:var(--ac2);font-size:24px;line-height:1;display:flex;align-items:center;justify-content:center}
@@ -59,8 +60,6 @@ button:disabled{opacity:.3;cursor:default}
 .out{color:#FF8FA3}
 .tx{display:flex;align-items:center;gap:12px}
 .tx .ic{flex:none;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;line-height:1}
-.tx .ic.inc{background:rgba(94,221,168,.16)}
-.tx .ic.out{background:rgba(255,143,163,.16)}
 .tx .tt{flex:1;min-width:0}
 .tx .tt>div:first-child{overflow:hidden;text-overflow:ellipsis}
 .cat{display:flex;flex-direction:column;gap:8px}
@@ -252,6 +251,21 @@ const MON=['Januar','Februar','März','April','Mai','Juni','Juli','August','Sept
 const CATS=['Essen','Transport','Unihockey','Ferien','Geschenke','Coiffeur','Sonstiges'];
 const COL=['#2A66F0','#8EC5FF','#38D0E8','#8B7CF6','#F5B544','#FF7A90','#5EDDA8','#E58CF0','#C9D6EE','#FF9A6B'];
 const RING=552.92;
+const catColor=k=>{const i=CATS.indexOf(k);if(i>=0)return COL[i];let q=0;for(const ch of String(k))q=(q*31+ch.charCodeAt(0))%3;return COL[7+q]};
+const ICONS={
+Essen:'<path d="M6 3v5a3 3 0 0 0 6 0V3M9 11v10"/><path d="M18 21V3c-2 1.5-3.5 4-3.5 7.5V13H18"/>',
+Transport:'<rect x="4" y="3" width="16" height="14" rx="2.5"/><path d="M4 11h16"/><circle cx="8" cy="20" r="1.4"/><circle cx="16" cy="20" r="1.4"/>',
+Unihockey:'<path d="M5 3l9 16h5"/><circle cx="18" cy="7" r="2.5"/>',
+Ferien:'<circle cx="12" cy="9" r="3.5"/><path d="M12 2v1.5M4.5 5l1 1M19.5 5l-1 1M3 9h1.5M19.5 9H21"/><path d="M3 16c2-1.5 4-1.5 6 0s4 1.5 6 0 4-1.5 6 0M3 20c2-1.5 4-1.5 6 0s4 1.5 6 0 4-1.5 6 0"/>',
+Geschenke:'<path d="M4 11h16v10H4zM3 7h18v4H3zM12 7v14"/><path d="M12 7c-1-3-5-3.5-5-1.5S10 7 12 7zM12 7c1-3 5-3.5 5-1.5S14 7 12 7z"/>',
+Coiffeur:'<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M8 7.5L20 18M8 16.5L20 6"/>',
+Sonstiges:'<circle cx="6" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="18" cy="12" r="1.5"/>',
+Einnahme:'<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',
+_:'<path d="M3 12V4h8l10 10-8 8L3 12z"/><circle cx="7.5" cy="8.5" r="1"/>'};
+function icon(k,size){const sv=document.createElementNS('http://www.w3.org/2000/svg','svg');
+sv.setAttribute('viewBox','0 0 24 24');sv.setAttribute('width',size);sv.setAttribute('height',size);sv.setAttribute('aria-hidden','true');
+sv.setAttribute('fill','none');sv.setAttribute('stroke','currentColor');sv.setAttribute('stroke-width','1.8');sv.setAttribute('stroke-linecap','round');sv.setAttribute('stroke-linejoin','round');
+sv.innerHTML=ICONS[k]||ICONS._;return sv}
 const RULES={Essen:['migros','migrolino','coop','coop pronto','denner','aldi','lidl','volg','spar','landi','avec','aperto','carrefour','prima','manor food','bio partner','bäckerei','konditorei','metzgerei','burger king','mcdonalds','mcdonald s','subway','starbucks','kebab','pizzeria','restaurant']};
 let rows=[],month=curM(),cm=curM(),hy='',hm='',hd='',ht='',view='home';
 let userRules={};try{userRules=JSON.parse(st.get('rules')||'{}')}catch(e){}
@@ -347,7 +361,8 @@ l.append(left,h('strong','r',fmt(x.a)));return l}
 function txEl(x,full){
 const inc=isInc(x),l=h('div','li tx'),left=h('div','tt');
 const dat=x.d.slice(8,10)+'.'+x.d.slice(5,7)+'.'+(full?x.d.slice(0,4):'');
-const ic=h('div','ic '+(inc?'inc':'out'),inc?'+':'−');ic.setAttribute('aria-hidden','true');
+const ic=h('div','ic');ic.setAttribute('aria-hidden','true');
+const ck=inc?'#5EDDA8':catColor(kat(x));ic.style.color=ck;ic.style.background=ck+'29';ic.append(icon(inc?'Einnahme':kat(x),19));
 let name;
 if(inc)name='Einnahme'+(x.n&&x.n.toLowerCase()!=='einnahme'?' ('+x.n+')':'');
 else name=isTwint(x)?'Twint ('+kat(x)+')':(x.n||kat(x));
@@ -395,9 +410,9 @@ const cats=$('cats');cats.replaceChildren();
 const wrap=h('div','cols');wrap.setAttribute('role','img');
 wrap.setAttribute('aria-label','Ausgaben nach Kategorie: '+ks.map(k=>k+' CHF '+fmt(by[k]||0)).join(', '));
 ks.forEach(k=>{const val=by[k]||0,c=h('div','col'),b=h('div','b');
-if(val>0){b.style.height=Math.max(6,Math.round(val/mx*120))+'px';b.style.background=COL[all.indexOf(k)%COL.length]}else b.style.display='none';
+if(val>0){b.style.height=Math.max(6,Math.round(val/mx*120))+'px';b.style.background=catColor(k)}else b.style.display='none';
 const v=h('div','v',val>0?fmt0(val):'0');if(!val)v.style.color='var(--mu)';
-const n=h('div','n',k);n.title=k;
+const n=h('div','pic');n.append(icon(k,26));n.style.color=val>0?catColor(k):'var(--mu)';if(!val)n.style.opacity='.5';
 const ar=h('div','area');ar.append(v,b);c.append(ar,n);wrap.append(c)});cats.append(wrap);
 if(!rows.length){const b=h('button','lnk','Ausgaben.csv in den Einstellungen laden ›');b.style.alignSelf='flex-start';b.onclick=()=>go('set');cats.append(b)}
 const pend=$('pend');pend.replaceChildren();
