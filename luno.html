@@ -112,6 +112,11 @@ nav svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.8;st
 #msheet .panel{position:relative;width:100%;max-width:480px;max-height:88vh;background:var(--s1);border:1px solid var(--ln2);border-radius:28px 28px 0 0;padding:20px 20px calc(env(safe-area-inset-bottom,0px) + 20px);display:flex;flex-direction:column;gap:14px}
 .mbody{overflow-y:auto;display:flex;flex-direction:column;gap:14px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 .mbody .card{background:var(--bg)}
+#dsheet{position:fixed;inset:0;z-index:32;display:flex;align-items:flex-end;justify-content:center}
+#dsheet .bg{position:absolute;inset:0;background:rgba(2,6,16,.7)}
+#dsheet .panel{position:relative;width:100%;max-width:480px;max-height:90vh;background:var(--s1);border:1px solid var(--ln2);border-radius:28px 28px 0 0;padding:20px 20px calc(env(safe-area-inset-bottom,0px) + 20px);display:flex;flex-direction:column;gap:14px}
+.btn2{border:1px solid var(--ln2);background:transparent;color:var(--ac2);padding:0 18px}
+.dau{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;background:rgba(142,197,255,.07);border:1px solid var(--ln);border-radius:14px;padding:10px 14px;color:var(--tx);min-height:52px}
 #sheet .panel{position:relative;width:100%;max-width:480px;background:var(--s1);border:1px solid var(--ln2);border-radius:28px 28px 0 0;padding:20px 20px calc(env(safe-area-inset-bottom,0px) + 20px);display:flex;flex-direction:column;gap:14px}
 .err{color:var(--warn);font-size:14px;min-height:0}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 100px);z-index:40;background:var(--ac);color:#fff;font-weight:600;font-size:14px;padding:10px 16px;border-radius:14px;max-width:90vw;text-align:center}
@@ -187,7 +192,7 @@ section:not([hidden]){animation:in .2s ease-out}
 </div>
 <h2>Die einzelnen Konten</h2>
 <div class="card" id="clist"></div>
-<div class="mu s">Ausgaben und Einnahmen aus deiner Datei und der Lohn gehören zum Konto für die Ausgaben. Wenn du einen Stand änderst und der Unterschied nicht daher kommt, zählt Luno ihn als Einnahme oder zusätzliche Ausgabe.</div>
+<div class="mu s">Ausgaben und Einnahmen aus deiner Datei gehören zum Konto für die Ausgaben. Daueraufträge und Verschiebungen zwischen Konten zählen bei den Konten als Einnahmen oder Ausgaben.</div>
 </div>
 </section>
 <section id="v-set" hidden>
@@ -197,15 +202,6 @@ section:not([hidden]){animation:in .2s ease-out}
 <div><div style="font-weight:600">Ausgaben.csv</div><div class="mu" id="stand">Noch keine Datei geladen</div></div>
 <button class="btn" id="load">Datei laden</button>
 <input type="file" id="f" accept=".csv,.txt,text/csv,text/plain" hidden>
-</div>
-<h2>Lohn</h2>
-<div class="card form">
-<div class="mu" id="linfo"></div>
-<label for="la">Betrag in CHF<input id="la" inputmode="decimal" placeholder="z. B. 4500"></label>
-<label for="ld">Jeden Monat am Tag<input id="ld" type="number" inputmode="numeric" min="1" max="31"></label>
-<label for="lf">Gilt ab<input id="lf" type="date"></label>
-<button class="btn" id="lsave">Lohn speichern</button>
-<button class="lnk" id="loff">Lohn entfernen</button>
 </div>
 <h2>Gelernte Händler</h2>
 <div class="card" id="rules"></div>
@@ -228,6 +224,24 @@ section:not([hidden]){animation:in .2s ease-out}
 <label for="nn">Name<input id="nn" placeholder="z. B. Sparkonto"></label>
 <button class="btn" id="nadd">Konto hinzufügen</button>
 </div>
+</div>
+</div></div>
+<div id="dsheet" hidden role="dialog" aria-modal="true" aria-label="Dauerauftrag">
+<div class="bg" id="dbg"></div>
+<div class="panel mpanel">
+<h2 style="font-size:20px" id="dtitle">Dauerauftrag hinzufügen</h2>
+<div class="mbody">
+<label for="dn">Name<input id="dn" placeholder="z. B. Lohn, Miete, Sparen"></label>
+<label for="dk">Art<select id="dk"><option value="in">Einnahme (auf dieses Konto)</option><option value="out">Ausgabe (von diesem Konto)</option><option value="tr">Überweisung an anderes Konto</option></select></label>
+<label for="dt" id="dtl">Überweisen an<select id="dt"></select></label>
+<label for="dc" id="dcl">Kategorie<select id="dc"></select></label>
+<label for="da">Betrag in CHF<input id="da" inputmode="decimal" placeholder="z. B. 4500"></label>
+<label for="dd">Jeden Monat am Tag<input id="dd" type="number" inputmode="numeric" min="1" max="31" placeholder="25"></label>
+<label for="df">Gilt ab<input id="df" type="date"></label>
+<div class="err" id="derr" role="alert"></div>
+<button class="btn" id="dsave">Speichern</button>
+<button class="lnk" id="dcancel">Abbrechen</button>
+<button class="lnk" id="ddel" style="color:var(--warn)">Dauerauftrag löschen</button>
 </div>
 </div></div>
 <svg id="dragsvg" hidden aria-hidden="true"><line id="dline" stroke="#8EC5FF" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 9"/><circle id="dend" r="10" fill="#2A66F0" stroke="#CFE8FF" stroke-width="3"/><circle id="dstart" r="7" fill="#CFE8FF"/></svg>
@@ -281,8 +295,10 @@ sv.innerHTML=ICONS[k]||ICONS._;return sv}
 const RULES={Essen:['migros','migrolino','coop','coop pronto','denner','aldi','lidl','volg','spar','landi','avec','aperto','carrefour','prima','manor food','bio partner','bäckerei','konditorei','metzgerei','burger king','mcdonalds','mcdonald s','subway','starbucks','kebab','pizzeria','restaurant']};
 let rows=[],month=curM(),cm=curM(),hy='',hm='',hd='',ht='',view='home';
 let userRules={};try{userRules=JSON.parse(st.get('rules')||'{}')}catch(e){}
-let lohn=null;try{const o=JSON.parse(st.get('lohn')||'null');if(o&&o.a>0&&o.day>=1&&o.day<=31&&/^\d{4}-\d{2}-\d{2}$/.test(o.from))lohn=o}catch(e){}
-let ALL=[];
+const DRE=/^\d{4}-\d{2}-\d{2}$/;
+const dOk=o=>o&&typeof o.id==='string'&&typeof o.acc==='string'&&['in','out','tr'].includes(o.kind)&&typeof o.a==='number'&&o.a>0&&o.day>=1&&o.day<=31&&DRE.test(o.from);
+let daus=[];try{const o=JSON.parse(st.get('dauer')||'null');if(Array.isArray(o))daus=o.filter(dOk)}catch(e){}
+let ALL=[],VT=[],ADJ=[];
 let transfers=[];try{const o=JSON.parse(st.get('transfers')||'[]');if(Array.isArray(o))transfers=o.filter(t=>t&&typeof t.id==='string'&&typeof t.f==='string'&&typeof t.t==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(t.d)&&typeof t.a==='number'&&isFinite(t.a)&&t.a>0)}catch(e){}
 const saveT=()=>st.set('transfers',JSON.stringify(transfers));
 const fmt=n=>n.toLocaleString('de-CH',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -302,15 +318,24 @@ const isTwint=x=>x.z.toLowerCase()==='twint';
 const unsure=x=>x.k==='Sonstiges'&&x.z.toLowerCase()==='apple pay'&&x.n&&kat(x)==='Sonstiges';
 const cmp=(a,b)=>b.d.localeCompare(a.d)||b.i-a.i;
 const isInc=x=>String(x.k).trim().toLowerCase()==='einnahme';
-function lohnRows(){
-if(!lohn)return[];
-const out=[];let idx=0;
-for(let m=lohn.from.slice(0,7);m<=curM();m=mAdd(m,1)){
+function occDates(d){
+const out=[];
+for(let m=d.from.slice(0,7);m<=curM();m=mAdd(m,1)){
 const [y,mo]=m.split('-').map(Number),dim=new Date(y,mo,0).getDate();
-const d=m+'-'+pad(Math.min(lohn.day,dim));
-if(d>=lohn.from&&d<=td())out.push({i:-1-idx++,d,a:lohn.a,k:'Einnahme',z:'Lohn',n:'Lohn'})}
+const x=m+'-'+pad(Math.min(d.day,dim));
+if(x>=d.from&&x<=td())out.push(x)}
 return out}
-const setAll=()=>{ALL=rows.concat(lohnRows())};
+function setAll(){
+const r=[],vt=[],adj=[];let n=0;
+daus.forEach(d=>{
+const acc=accs.list.find(a=>a.id===d.acc);if(!acc)return;
+if(d.kind==='tr'&&!accs.list.some(a=>a.id===d.to))return;
+occDates(d).forEach(x=>{
+const nm=d.name||'Dauerauftrag';
+if(d.kind==='tr')vt.push({d:x,f:d.acc,t:d.to,a:d.a});
+else if(d.acc===accs.main)r.push({i:-1-n++,d:x,a:d.a,k:d.kind==='in'?'Einnahme':(d.cat||'Sonstiges'),z:'Dauerauftrag',n:nm});
+else adj.push({d:x,acc:d.acc,a:d.kind==='in'?d.a:-d.a})})});
+ALL=rows.concat(r);VT=vt;ADJ=adj}
 function h(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
 /* ---------- Konten ---------- */
 const DEF=()=>({main:'zkb-privat',list:[
@@ -330,16 +355,20 @@ let accs=loadAcc();
 const BASE=()=>[{d:'2000-01-01',s:0,e:0}];
 accs.list.forEach(a=>{a.h=BASE()});
 const saveAcc=()=>st.set('accounts2',JSON.stringify(accs));
+const saveD=()=>st.set('dauer',JSON.stringify(daus));
+if(st.get('dauer')===null){try{const o=JSON.parse(st.get('lohn')||'null');
+if(o&&o.a>0&&o.day>=1&&o.day<=31&&DRE.test(o.from)){daus=[{id:'d'+Date.now().toString(36),acc:accs.main||(accs.list[0]&&accs.list[0].id)||'',kind:'in',name:'Lohn',a:o.a,day:o.day,from:o.from}].filter(dOk);saveD()}}catch(e){}}
 const Ele=x=>ALL.reduce((s,r)=>r.d<=x?s+(isInc(r)?-r.a:r.a):s,0);
 const monthSum=(ym,inc)=>ALL.reduce((s,r)=>r.d.slice(0,7)===ym&&isInc(r)===inc?s+r.a:s,0);
 const dayNet=d=>ALL.reduce((t,r)=>r.d===d?t+(isInc(r)?-r.a:r.a):t,0);
-const tnet=(id,date)=>transfers.reduce((s,t)=>t.d<=date?s+(t.t===id?t.a:0)-(t.f===id?t.a:0):s,0);
+const tnet=(id,date)=>transfers.concat(VT).reduce((s,t)=>t.d<=date?s+(t.t===id?t.a:0)-(t.f===id?t.a:0):s,0);
+const adjNet=(id,date)=>ADJ.reduce((s,e)=>e.acc===id&&e.d<=date?s+e.a:s,0);
 function bal(a,date){
 if(!a.h.length)return null;
 let snap=null;for(const p of a.h){if(p.d<=date)snap=p}
 if(!snap)snap=a.h[0];
 if(a.id===accs.main)return rnd(snap.s-(Ele(date)-Ele(snap.d))-(dayNet(snap.d)-(typeof snap.e==='number'?snap.e:0))+tnet(a.id,date));
-return rnd(snap.s+tnet(a.id,date))}
+return rnd(snap.s+tnet(a.id,date)+adjNet(a.id,date))}
 const dateFor=ym=>ym>=curM()?td():mEnd(ym);
 function totalAt(ym){let s=0;const d=dateFor(ym);accs.list.forEach(a=>{const b=bal(a,d);if(b!==null)s+=b});return s}
 function accFig(a,ym){
@@ -543,12 +572,18 @@ const info=h('div','mu',b===null?'':'Aktuell CHF '+fmt(b)+(a.id===accs.main?' (v
 const save=h('button','btn','Namen speichern');
 save.onclick=()=>{const name=ni.value.trim();if(!name){ni.focus();return}a.n=name;saveAcc();render()};
 const del=h('button','lnk','Konto entfernen');
-del.onclick=()=>{if(confirm('Konto «'+a.n+'» entfernen?')){accs.list=accs.list.filter(x=>x!==a);transfers=transfers.filter(t=>t.f!==a.id&&t.t!==a.id);saveT();if(accs.main===a.id)accs.main='';saveAcc();render()}};
-c.append(nl,info,save);
+del.onclick=()=>{if(confirm('Konto «'+a.n+'» entfernen?')){accs.list=accs.list.filter(x=>x!==a);transfers=transfers.filter(t=>t.f!==a.id&&t.t!==a.id);saveT();daus=daus.filter(d=>d.acc!==a.id&&d.to!==a.id);saveD();if(accs.main===a.id)accs.main='';saveAcc();render()}};
+const ds=h('div','stack');ds.style.gap='8px';
+ds.append(h('div','mu s','Daueraufträge'));
+daus.filter(d=>d.acc===a.id).forEach(d=>{const b=h('button','dau');
+const kt={in:'Einnahme',out:'Ausgabe',tr:'Überweisung'}[d.kind],tn=d.kind==='tr'?' an '+((accs.list.find(x=>x.id===d.to)||{n:'?'}).n):'';
+const lf=h('div');lf.append(h('div',null,d.name||kt),h('div','mu s',kt+tn+' · jeden Monat am '+d.day+'.'));
+const sg=d.kind==='in'?'+':d.kind==='out'?'−':'';
+b.append(lf,h('strong',d.kind==='in'?'inc':d.kind==='out'?'out':null,sg+fmt(d.a)));b.onclick=()=>openD(d.id,a.id);ds.append(b)});
+const addb=h('button','btn btn2','Dauerauftrag hinzufügen');addb.onclick=()=>openD(null,a.id);ds.append(addb);
+c.append(nl,info,save,ds);
 c.append(del);box.append(c)});
-$('la').value=lohn?String(lohn.a):'';$('ld').value=lohn?String(lohn.day):'25';$('lf').value=lohn?lohn.from:td();
-$('linfo').textContent=lohn?'Aktiv: CHF '+fmt(lohn.a)+' jeden Monat am '+lohn.day+'., ab '+lohn.from.slice(8,10)+'.'+lohn.from.slice(5,7)+'.'+lohn.from.slice(0,4)+'. Der Betrag wird als Einnahme auf das Konto für die Ausgaben gebucht.':'Kein Lohn eingetragen. Er wird jeden Monat am gewählten Tag automatisch als Einnahme auf das Konto für die Ausgaben gebucht, sobald der Tag erreicht ist.';
-$('loff').hidden=!lohn;
+
 const rl=$('rules');rl.replaceChildren();
 const ks=Object.keys(userRules);
 if(!ks.length)rl.append(h('div','mu','Noch keine gespeichert. Wenn du bei «zu prüfen» eine Kategorie wählst, erscheint der Händler hier.'));
@@ -571,6 +606,33 @@ $('fy').onchange=()=>{hy=$('fy').value;renderHist()};
 $('fm').onchange=()=>{hm=$('fm').value;renderHist()};
 $('fd').onchange=()=>{hd=$('fd').value;renderHist()};
 $('net').onclick=openChart;
+let dEdit=null,dAcc=null;
+function dKind(){const k=$('dk').value;$('dtl').hidden=k!=='tr';$('dcl').hidden=k!=='out'}
+function openD(id,accId){
+const d=id?daus.find(x=>x.id===id):null;dEdit=d?d.id:null;dAcc=d?d.acc:accId;
+const acc=accs.list.find(a=>a.id===dAcc);if(!acc)return;
+$('dtitle').textContent=(d?'Dauerauftrag ändern':'Dauerauftrag hinzufügen')+' · '+acc.n;
+const dt=$('dt');dt.replaceChildren();accs.list.filter(a=>a.id!==dAcc).forEach(a=>{const o=h('option',null,a.n);o.value=a.id;dt.append(o)});
+const dc=$('dc');dc.replaceChildren();CATS.forEach(c=>{const o=h('option',null,c);o.value=c;dc.append(o)});
+$('dn').value=d?d.name:'';$('dk').value=d?d.kind:'in';if(d&&d.kind==='tr')dt.value=d.to;if(d&&d.cat)dc.value=d.cat;
+$('da').value=d?String(d.a):'';$('dd').value=d?String(d.day):'25';$('df').value=d?d.from:td();
+$('derr').textContent='';$('ddel').hidden=!d;dKind();$('dsheet').hidden=false}
+function closeD(){$('dsheet').hidden=true}
+$('dk').onchange=dKind;$('dcancel').onclick=closeD;$('dbg').onclick=closeD;
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('dsheet').hidden)closeD()});
+$('dsave').onclick=()=>{
+const kind=$('dk').value,raw=$('da').value.trim(),a=Math.round(zahl(raw)*100)/100,day=parseInt($('dd').value,10);
+const err=m=>{$('derr').textContent=m};
+if(!/\d/.test(raw)||!(a>0))return err('Gib einen Betrag über 0 ein.');
+if(!(day>=1&&day<=31))return err('Wähle einen Tag zwischen 1 und 31.');
+if(!DRE.test($('df').value))return err('Wähle ein Datum für «Gilt ab».');
+if(kind==='tr'&&!$('dt').value)return err('Wähle ein Zielkonto.');
+const nm=$('dn').value.trim()||{in:'Einnahme',out:'Ausgabe',tr:'Überweisung'}[kind];
+const o={id:dEdit||('d'+Date.now().toString(36)+Math.floor(Math.random()*1e4).toString(36)),acc:dAcc,kind,name:nm,a,day,from:$('df').value};
+if(kind==='tr')o.to=$('dt').value;if(kind==='out')o.cat=$('dc').value;
+const i=daus.findIndex(x=>x.id===dEdit);if(i>=0)daus[i]=o;else daus.push(o);
+saveD();closeD();render()};
+$('ddel').onclick=()=>{if(confirm('Dauerauftrag löschen?')){daus=daus.filter(x=>x.id!==dEdit);saveD();closeD();render()}};
 function openM(){$('msheet').hidden=false}
 function closeM(){$('msheet').hidden=true}
 $('manage').onclick=openM;$('mclose').onclick=closeM;$('mbg').onclick=closeM;
@@ -578,12 +640,6 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('msheet').hidden
 $('cback').onclick=()=>go('acc');
 $('cprev').onclick=()=>{const ms=chartMonths(),i=ms.indexOf(cm);if(i>0){cm=ms[i-1];renderChart()}};
 $('cnext').onclick=()=>{const ms=chartMonths(),i=ms.indexOf(cm);if(i<ms.length-1){cm=ms[i+1];renderChart()}};
-$('lsave').onclick=()=>{
-const raw=$('la').value.trim();if(!/\d/.test(raw)||zahl(raw)<=0){$('la').focus();return}
-const day=parseInt($('ld').value,10);if(!(day>=1&&day<=31)){$('ld').focus();return}
-if(!/^\d{4}-\d{2}-\d{2}$/.test($('lf').value)){$('lf').focus();return}
-lohn={a:zahl(raw),day,from:$('lf').value};st.set('lohn',JSON.stringify(lohn));render()};
-$('loff').onclick=()=>{if(confirm('Lohn entfernen?')){lohn=null;st.set('lohn','null');render()}};
 $('mainsel').onchange=()=>{accs.main=$('mainsel').value;saveAcc();render()};
 $('nadd').onclick=()=>{
 const name=$('nn').value.trim();if(!name){$('nn').focus();return}
