@@ -176,7 +176,7 @@ section:not([hidden]){animation:in .2s ease-out}
 <div class="chip"><span class="k" id="ck2">Tag</span><strong id="cv2">—</strong></div>
 </div>
 </div>
-<div class="mu" id="bud" hidden>Trage in den Einstellungen den Stand deines Kontos für die Ausgaben ein, dann erscheint hier das Budget.</div>
+<div class="mu" id="bud" hidden>Wähle bei den Konten unter «Konten verwalten» das Konto für die Ausgaben, dann erscheint hier das Budget.</div>
 <div id="pend"></div>
 <h2>Kategorie</h2>
 <div class="card" id="cats"></div>
@@ -459,12 +459,6 @@ if(v==='det')renderDet();
 if(v==='atx')renderAtx();
 window.scrollTo(0,0)}
 /* ---------- Anzeigen ---------- */
-function rowEl(x,full){
-const l=h('div','li'),left=h('div');
-const dat=x.d.slice(8,10)+'.'+x.d.slice(5,7)+'.'+(full?x.d.slice(0,4):'');
-left.append(h('div',null,dat+' '+(isTwint(x)?'Twint ('+kat(x)+')':(x.n||kat(x)))));
-if(isTwint(x)&&x.n)left.append(h('div','mu s',x.n));
-l.append(left,h('strong','r',fmt(x.a)));return l}
 function txEl(x,full){
 const inc=isInc(x),l=h('div','li tx'),left=h('div','tt');
 const dat=x.d.slice(8,10)+'.'+x.d.slice(5,7)+'.'+(full?x.d.slice(0,4):'');
@@ -474,12 +468,8 @@ let name;
 if(inc)name='Einnahme'+(x.n&&x.n.toLowerCase()!=='einnahme'?' ('+x.n+')':'');
 else name=isTwint(x)?'Twint ('+kat(x)+')':(x.n||kat(x));
 left.append(h('div',null,name),h('div','mu s',dat+(!inc&&isTwint(x)&&x.n?' · '+x.n:'')));
-const am=h('strong','r '+(inc?'inc':'out'),(inc?'+':'−')+fmt(x.a));
+const plus=inc||x.a<0,am=h('strong','r '+(plus?'inc':'out'),(plus?'+':'−')+fmt(Math.abs(x.a)));
 l.append(ic,left,am);return l}
-function incEl(x,full){
-const l=h('div','li');
-const dat=x.d.slice(8,10)+'.'+x.d.slice(5,7)+'.'+(full?x.d.slice(0,4):'');
-l.append(h('div',null,dat+' Einnahme'+(x.n&&x.n.toLowerCase()!=='einnahme'?' ('+x.n+')':'')),h('strong','r inc','+'+fmt(x.a)));return l}
 function fillSel(sel,opts,val){sel.replaceChildren();opts.forEach(o=>{const e=h('option',null,o[1]);e.value=o[0];sel.append(e)});sel.value=opts.some(o=>o[0]===val)?val:'';return sel.value}
 function renderHome(){
 month=curM();
