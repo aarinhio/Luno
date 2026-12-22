@@ -206,6 +206,18 @@ section:not([hidden]){animation:in .2s ease-out}
 <h2>Daueraufträge</h2>
 <div class="stack" id="ddau" style="gap:8px"></div>
 </section>
+<section id="v-atx" hidden>
+<div class="row noprint"><button class="lnk" id="aback">&#8249; Zurück</button><button class="lnk" id="aprint">Drucken</button></div>
+<div><h1 class="h1" id="atitle">Transaktionen</h1><div class="mu s onlyprint" id="aprinted"></div></div>
+<div class="filters noprint">
+<label for="ay">Jahr<select id="ay"></select></label>
+<label for="am">Monat<select id="am"></select></label>
+<label for="ad">Tag<select id="ad"></select></label>
+</div>
+<label for="at" class="noprint">Art<select id="at"><option value="">Alle Transaktionen</option><option value="out">Nur Ausgaben</option><option value="in">Nur Einnahmen</option></select></label>
+<div class="mu" id="asum"></div>
+<div class="card" id="alist"></div>
+</section>
 <section id="v-chart" hidden>
 <div class="row"><button class="lnk" id="cback">&#8249; Konten</button><strong>Geldentwicklung</strong><span style="width:72px"></span></div>
 <div class="card mu" id="c-empty">Trage in den Einstellungen Einnahmen und Ausgaben ein, dann siehst du hier die Entwicklung.</div>
@@ -429,12 +441,13 @@ const lim=mAdd(c,-11);if(first<lim)first=lim;
 const prev=mAdd(c,-1);if(first>prev)first=prev;
 const out=[];for(let m=first;m<=c;m=mAdd(m,1))out.push(m);return out}
 /* ---------- Navigation ---------- */
-function go(v){view=v;['home','hist','acc','det','chart','set'].forEach(n=>{$('v-'+n).hidden=n!==v});
-const cur={home:'home',hist:'home',acc:'acc',det:'acc',chart:'acc',set:'set'}[v];
+function go(v){view=v;['home','hist','acc','det','atx','chart','set'].forEach(n=>{$('v-'+n).hidden=n!==v});
+const cur={home:'home',hist:'home',acc:'acc',det:'acc',atx:'acc',chart:'acc',set:'set'}[v];
 document.querySelectorAll('nav button').forEach(b=>{if(b.dataset.v===cur)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
 if(v==='chart')renderChart();
 if(v==='hist')renderHist();
 if(v==='det')renderDet();
+if(v==='atx')renderAtx();
 window.scrollTo(0,0)}
 /* ---------- Anzeigen ---------- */
 function rowEl(x,full){
@@ -629,7 +642,7 @@ if(!ks.length)rl.append(h('div','mu','Noch keine gespeichert. Wenn du bei «zu p
 ks.forEach(k=>{const l=h('div','li'),b=h('button','lnk','Entfernen');
 b.onclick=()=>{delete userRules[k];st.set('rules',JSON.stringify(userRules));render()};
 l.append(h('div',null,k+' → '+userRules[k]),b);rl.append(l)})}
-function render(){setAll();renderHome();renderHist();renderAcc();renderDet();renderChart();renderSet()}
+function render(){setAll();renderHome();renderHist();renderAcc();renderDet();renderAtx();renderChart();renderSet()}
 /* ---------- Ereignisse ---------- */
 $('load').onclick=()=>$('f').click();
 $('f').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();
@@ -732,14 +745,14 @@ const vals=ms.map(m=>{const v=bal(a,dateFor(m));return v===null?0:v});
 drawLine($('dchart'),ms,vals,ms.indexOf(detM),m=>{detM=m;renderDet()},'d',a.n);
 $('dcap').textContent=mName(detM)+': CHF '+fmt(vals[ms.indexOf(detM)]);
 const tx=acctTx(a),box=$('dtx');box.replaceChildren();
-(detAll?tx:tx.slice(0,5)).forEach(e=>box.append(dtxEl(e)));
+tx.slice(0,5).forEach(e=>box.append(dtxEl(e)));
 if(!tx.length)box.append(h('div','mu','Noch keine Transaktionen auf diesem Konto.'));
-const mb=$('dmore');mb.hidden=tx.length<=5;mb.textContent=detAll?'Weniger anzeigen':'Alle '+tx.length+' anzeigen ›';
+const mb=$('dmore');mb.hidden=tx.length<=5;mb.textContent='Alle '+tx.length+' anzeigen ›';
 const dd=$('ddau');dd.replaceChildren();
 daus.filter(d=>d.acc===a.id).forEach(d=>dd.append(dauRow(d,a)));
 const ab=h('button','btn btn2 noprint','Dauerauftrag hinzufügen');ab.style.minHeight='48px';ab.onclick=()=>openD(null,a.id);dd.append(ab)}
 $('dback').onclick=()=>go('acc');
-$('dmore').onclick=()=>{detAll=!detAll;renderDet()};
+$('dmore').onclick=()=>{ay='';am='';ad='';at='';go('atx')};
 function closeMenu(){$('amenu').hidden=true;$('dmenu').setAttribute('aria-expanded','false')}
 $('dmenu').onclick=()=>{
 const r=$('dmenu').getBoundingClientRect(),pop=$('apop');
@@ -755,7 +768,29 @@ $('rsave').onclick=()=>{const a=accById(detId),name=$('rn').value.trim();if(!a)r
 if(!name){$('rerr').textContent='Gib einen Namen ein.';return}
 a.n=name;saveAcc();closeR();render();toast('Name geändert')};
 $('rn').onkeydown=e=>{if(e.key==='Enter')$('rsave').click()};
-$('m-print').onclick=()=>{closeMenu();detAll=true;renderDet();setTimeout(()=>{try{window.print()}catch(e){}},80)};
+$('m-print').onclick=()=>{closeMenu();ay='';am='';ad='';at='';go('atx');setTimeout(()=>{try{window.print()}catch(e){}},120)};
+let ay='',am='',ad='',at='';
+function renderAtx(){
+if(view!=='atx')return;
+const a=accById(detId);if(!a){go('acc');return}
+$('atitle').textContent='Transaktionen · '+a.n;
+const all=acctTx(a);
+const ys=[...new Set(all.map(x=>x.d.slice(0,4)))].sort().reverse();
+ay=fillSel($('ay'),[['','Alle']].concat(ys.map(y=>[y,y])),ay);
+am=fillSel($('am'),[['','Alle']].concat(MON.map((n,i)=>[pad(i+1),n])),am);
+const dl=[['','Alle']];for(let d=1;d<=31;d++)dl.push([pad(d),String(d)]);
+ad=fillSel($('ad'),dl,ad);$('at').value=at;
+const f=all.filter(x=>(!at||(at==='in')===(x.v>=0))&&(!ay||x.d.slice(0,4)===ay)&&(!am||x.d.slice(5,7)===am)&&(!ad||x.d.slice(8,10)===ad));
+const sOut=rnd(f.reduce((t,x)=>x.v<0?t-x.v:t,0)),sIn=rnd(f.reduce((t,x)=>x.v>=0?t+x.v:t,0));
+$('asum').textContent=f.length+(f.length===1?' Eintrag':' Einträge')+' · Ausgaben CHF '+fmt(sOut)+' · Einnahmen CHF '+fmt(sIn);
+$('aprinted').textContent='Luno · Stand '+td().split('-').reverse().join('.')+(ay||am||ad||at?' · gefiltert':'');
+const box=$('alist');box.replaceChildren();
+f.forEach(x=>box.append(dtxEl(x)));
+if(!f.length)box.append(h('div','mu',all.length?'Keine Einträge für diese Auswahl.':'Noch keine Transaktionen auf diesem Konto.'))}
+$('aback').onclick=()=>go('det');
+$('aprint').onclick=()=>{try{window.print()}catch(e){}};
+$('ay').onchange=()=>{ay=$('ay').value;renderAtx()};$('am').onchange=()=>{am=$('am').value;renderAtx()};
+$('ad').onchange=()=>{ad=$('ad').value;renderAtx()};$('at').onchange=()=>{at=$('at').value;renderAtx()};
 $('m-del').onclick=()=>{closeMenu();const a=accById(detId);if(a)removeAcc(a)};
 /* ---------- Geld verschieben ---------- */
 function toast(msg){const t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(toast.k);toast.k=setTimeout(()=>{t.hidden=true},3200)}
